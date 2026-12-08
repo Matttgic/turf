@@ -28,6 +28,8 @@ Si la foule avait toujours raison, chaque pari perdrait le prélèvement (≈ -1
 | `modele_P_1.10` | P | Modèle gagnant + Harville vs pool placé (sans l'information du pool placé). |
 | `placemod_P_x` | P | Régression logistique « être placé » : Harville brut, probabilité implicite du pool placé, régularité (fautes, top 3), discipline. EV = P(placé) × rapport moyen attendu si placé. |
 | `placemod_P_trot` | P | `placemod_P_fav` limité au trot (attelé, monté), où le pool placé juge mal le risque de faute. |
+| `sp_G_1.10`, `sp_P_1.05` | G / P | Courses étrangères : probabilités tirées de la cote britannique (SP, Sporting Life ; cote en direct à T-4 en live), comparées aux pools PMU gagnant et placé. **Optimiste** en backtest (SP final). |
+| `couple_CG_1.30`, `couple_CP_1.30` | couplé gagnant / placé | 12 combinaisons les plus jouées : probabilité de la paire (modèle gagnant, Harville escompté) × rapport attendu (TRJ × pool / parts / mise sur la combinaison) ≥ 1,30. |
 | `matin_G_1.15` | G | Modèle n'utilisant que la cote du matin (information connue tôt). |
 | `steam_G` | G | Cote finale ≤ 2/3 de la cote du matin. **Optimiste** en backtest (le mouvement complet n'est connu qu'au départ) ; honnête en live (cote à T-4). |
 
@@ -56,13 +58,14 @@ Voir [RESULTATS.md](RESULTATS.md) pour les chiffres.
 | Vitesse (réduction kilométrique des 3 dernières courses, relative au champ) | Information déjà dans les cotes : apport nul. |
 | Kelly | Inutilisable tel quel : les pools sont trop petits, l'impact de la mise mange l'avantage. Mise plate de 5 à 10 €. |
 | « Bridge-jumpers » (un cheval écrase le pool placé) | Jouer ce cheval placé perd ≈ 8 % (z ≈ -9). À éviter ; jouer les autres : pas significatif. |
-| ZEturf (second pari mutuel) | Le consensus PMU + ZEturf est plus précis que le PMU seul. |
-| Cotes britanniques (SP, via Sporting Life) sur les courses étrangères du PMU | Bien plus précises que le pool PMU. |
-| Couplés gagnant / placé (12 combinaisons publiées) | Comparés aux probabilités de paire (Harville). |
+| ZEturf (second pari mutuel) | Consensus PMU + ZEturf un peu plus précis, mais aucun pari rentable. Collecte conservée. |
+| Cotes britanniques (SP, via Sporting Life) sur les courses étrangères du PMU | Bien plus précises que le pool PMU → `sp_G_1.10`, `sp_P_1.05`. |
+| Couplés gagnant / placé (12 combinaisons publiées) | Pool couplé moins juste que le pool gagnant → `couple_CG_1.30`, `couple_CP_1.30`. |
 | Betfair | Bloqué (géorestriction France et États-Unis). |
 
 ## Pistes suivantes
 
-- Relevés live ZEturf et Sporting Life à T-4 pour transformer les comparaisons en signaux réels.
+- Couplés hors des 12 combinaisons publiées (mises inconnues) : estimer leur part du pool.
+- Trio, 2sur4, multi : même principe que les couplés, prélèvement plus élevé.
 - Utiliser les relevés T-30/T-10/T-4 pour modéliser la dérive de cote jusqu'au départ.
 - Performances détaillées (temps, écarts) via l'endpoint `performances-detaillees`.

@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from .backtest import ResultatWF, bilan, roi_par_cote
+from .couples import DESCRIPTIONS as DESCRIPTIONS_COUPLES
 from .strategies import PAR_NOM
 
 
@@ -103,6 +104,7 @@ def rapport_backtest(wf: ResultatWF, bets: pd.DataFrame, mise: float) -> str:
         "## Descriptions",
         "",
         *[f"- `{s}` : {PAR_NOM[s].description}" for s in b["strategie"] if s in PAR_NOM],
+        *[f"- `{s}` : {DESCRIPTIONS_COUPLES[s]}" for s in b["strategie"] if s in DESCRIPTIONS_COUPLES],
         "",
     ]
     return "\n".join(out)

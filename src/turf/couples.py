@@ -97,6 +97,10 @@ def rattrapage(client: PmuClient, store: Store, start: date, end: date, budget_s
 TRJ_DEFAUT = {"CG": 0.79, "CP": 0.855}  # mesurés (pools internet, 2026) ; k parts égales en couplé placé
 PARTS = {"CG": 1, "CP": 3}
 SEUILS = {"couple_CG_1.30": ("CG", 1.30), "couple_CP_1.30": ("CP", 1.30)}
+DESCRIPTIONS = {
+    "couple_CG_1.30": "Couplé gagnant, 12 combinaisons publiées : P(paire) du modèle × rapport attendu ≥ 1,30.",
+    "couple_CP_1.30": "Couplé placé, 12 combinaisons publiées : P(paire dans les 3) du modèle × rapport attendu ≥ 1,30.",
+}
 
 
 def estimer_trj(c: pd.DataFrame) -> dict[str, float]:

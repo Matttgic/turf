@@ -1,4 +1,4 @@
-# Backtest walk-forward — 2026-12-08 03:54
+# Backtest walk-forward — 2026-12-08 05:46
 
 - Période testée : 2026-03 → 2026-12 (15005 courses, 163132 partants)
 - Chaque mois est prédit avec des paramètres appris uniquement sur les mois précédents.
@@ -27,8 +27,13 @@
 | placemod_P_1.10 | P | 8007 | 28.4 | 0.335 | 3.05 | 176.5 | +2.2 % | +4.5 % | 0.95 | +5.5 % | -1.1 % | 6/10 | 171.2 | 1.213 |  |
 | placemod_P_1.20 | P | 2856 | 10.2 | 0.297 | 3.55 | 149.9 | +5.2 % | +8.6 % | 1.19 | +7.9 % | +2.6 % | 6/10 | 71.4 | 1.343 |  |
 | placemod_P_fav | P | 6365 | 22.6 | 0.529 | 1.93 | 145.8 | +2.3 % | +2.6 % | 1.73 | +1.7 % | +2.9 % | 7/10 | 40.3 | 1.137 |  |
+| placemod_P_trot | P | 3719 | 13.2 | 0.549 | 1.91 | 180.4 | +4.9 % | +3.3 % | 2.87 | +4.4 % | +5.3 % | 9/10 | 31.4 | 1.13 |  |
+| sp_G_1.10 | G | 2144 | 16.4 | 0.107 | 12.31 | 686.5 | +32.0 % | +23.2 % | 2.7 | +48.3 % | +16.0 % | 8/10 | 88.8 | 1.313 | oui |
+| sp_P_1.05 | P | 2882 | 21.7 | 0.279 | 4.1 | 414.2 | +14.4 % | +10.1 % | 2.79 | +17.1 % | +11.7 % | 8/10 | 67.8 | 1.264 | oui |
 | matin_G_1.15 | G | 27857 | 98.8 | 0.107 | 7.84 | -4 496 | -16.1 % | +5.1 % | -6.17 | -17.8 % | -14.5 % | 0/10 | 4 502 | 1.445 |  |
 | steam_G | G | 21012 | 74.5 | 0.194 | 4.71 | -1 856 | -8.8 % | +3.0 % | -5.67 | -7.3 % | -10.4 % | 0/10 | 1 884 |  | oui |
+| couple_CG_1.30 | CG | 5681 | 29.9 | 0.072 | 16.92 | 1 207 | +21.2 % | +13.0 % | 3.21 | +24.0 % | +18.6 % | 6/7 | 158.8 | 1.517 |  |
+| couple_CP_1.30 | CP | 7307 | 38.5 | 0.163 | 6.72 | 686.5 | +9.4 % | +6.2 % | 2.98 | +8.0 % | +10.8 % | 7/7 | 76.7 | 1.526 |  |
 
 ## Biais favori-outsider (tous partants, cote finale)
 
@@ -205,5 +210,10 @@ Colonnes marche → modele_matin : vainqueur. Colonnes place_* : être placé (l
 - `placemod_P_1.10` : Modèle de place, EV placé ≥ 1,10.
 - `placemod_P_1.20` : Modèle de place, EV placé ≥ 1,20.
 - `placemod_P_fav` : Modèle de place restreint aux chevaux de cote ≤ 6 : EV placé ≥ 1,05.
+- `placemod_P_trot` : placemod_P_fav limité au trot (attelé, monté) : là où le pool placé juge mal le risque de faute.
+- `sp_G_1.10` : Courses étrangères : cote PMU ≥ 1,10 × juste prix déduit de la cote britannique (SP final en backtest, cote en direct à T-4 en live).
+- `sp_P_1.05` : Courses étrangères : probabilités de la cote britannique (Harville) contre le pool placé PMU, EV ≥ 1,05.
 - `matin_G_1.15` : Modèle n'utilisant que la cote de référence du matin ; EV estimée sur cette cote ≥ 1,15.
 - `steam_G` : Argent tardif : cote finale ≤ 2/3 de la cote du matin et ≤ 15.
+- `couple_CG_1.30` : Couplé gagnant, 12 combinaisons publiées : P(paire) du modèle × rapport attendu ≥ 1,30.
+- `couple_CP_1.30` : Couplé placé, 12 combinaisons publiées : P(paire dans les 3) du modèle × rapport attendu ≥ 1,30.
