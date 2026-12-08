@@ -38,6 +38,22 @@ STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]
 ALERTES_DEFAUT = "placemod_P_trot,placemod_P_fav"
 
 
+def _version() -> str:
+    v = os.environ.get("GITHUB_SHA", "")[:7]
+    if v:
+        return v
+    try:
+        import subprocess
+
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5,
+                              cwd=os.path.dirname(__file__)).stdout.strip()
+    except Exception:
+        return ""
+
+
+VERSION = _version()
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -137,6 +153,8 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
         df = esperances(df, "p_mod", "mod", ctx.trj_g, ctx.trj_p, mise)
     if sl is not None and not sl.empty:
         df = sportinglife.ajouter_sp(df, sl, ctx.trj_g, ctx.trj_p, mise)
+        if "p_sp" not in df.columns or df["p_sp"].isna().all():
+            log.warning("%s : cotes britanniques non exploitables (partant sans cote ou noms discordants)", df["course_id"].iloc[0])
     out = []
     for s in STRATS_LIVE:
         try:
@@ -232,8 +250,14 @@ def veiller(
     termine = False
     while time.monotonic() < fin:
         if time.monotonic() - prog_t > 900 or not courses:
-            courses = [c for c in nz.courses_du_programme(client.programme(d) or {}, d) if c.get("offre_sg")]
-            prog_t = time.monotonic()
+            try:
+                courses = [c for c in nz.courses_du_programme(client.programme(d) or {}, d) if c.get("offre_sg")]
+                prog_t = time.monotonic()
+            except Exception as exc:
+                log.warning("Programme : %s", exc)
+                if not courses:
+                    time.sleep(pause_s)
+                    continue
         t = now_ms()
         a_venir = [c for c in courses if c.get("depart_ts") and c["depart_ts"] > t - 60_000 and not nz.course_terminee(c)]
         if not a_venir:
@@ -267,12 +291,17 @@ def veiller(
                             prep.attrs["sl"] = sportinglife.cotes_live(slc, d, sl_jour, c)
                         except Exception as exc:
                             log.warning("Sporting Life %s : %s", c["course_id"], exc)
-                    sig = signaux_course(prep, ctx, mise)
+                    try:
+                        sig = signaux_course(prep, ctx, mise)
+                    except Exception as exc:
+                        log.exception("Signaux %s : %s", c["course_id"], exc)
+                        sig = pd.DataFrame()
                     if not sig.empty:
                         sig.insert(0, "ts", now_ms())
                         sig.insert(1, "minutes_avant", round(mins, 2))
                         sig.insert(2, "date", d.isoformat())
                         sig["mise_ref"] = mise
+                        sig["version"] = VERSION
                         store.append("paper", d, sig)
                         n_sig += len(sig)
                         alerter(sig, c)
@@ -303,7 +332,8 @@ def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
             retour[sel] = regler(m[sel], pari, mise).to_numpy()
     cpl_sel = m["pari"].isin(list(couples.PARTS))
     if cpl_sel.any():
-        retour[cpl_sel] = _regler_couples(m[cpl_sel], courses, store.read("couples", d))
+        np_ = set(zip(part.loc[part["statut"].ne("PARTANT"), "course_id"], part.loc[part["statut"].ne("PARTANT"), "num"].astype(int)))
+        retour[cpl_sel] = _regler_couples(m[cpl_sel], courses, store.read("couples", d), np_)
     m["cote_finale"] = m["cote"]
     m["retour"] = retour
     m["gain"] = m["retour"] - 1
@@ -313,26 +343,54 @@ def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
     return out
 
 
-def _regler_couples(sig: pd.DataFrame, courses: pd.DataFrame, cpl: pd.DataFrame | None) -> np.ndarray:
-    """Retour pour 1 € d'un couplé joué (impact de la mise inclus) ; NaN si gagnant non publié."""
+def _positions(arrivee: str | None) -> list[set[int]]:
+    """« 4=7-12-3 » → [{4, 7}, {12}, {3}] (ex æquo groupés)."""
+    out = []
+    for grp in str(arrivee or "").split("-"):
+        nums = {int(x) for x in grp.split("=") if x.strip().isdigit()}
+        if nums:
+            out.append(nums)
+    return out
+
+
+def _dans_les(pos: list[set[int]], k: int) -> set[int]:
+    """Chevaux pouvant occuper les k premières places (ex æquo inclus)."""
+    out: set[int] = set()
+    for g in pos:
+        if len(out) >= k:
+            break
+        out |= g
+    return out
+
+
+def _regler_couples(sig: pd.DataFrame, courses: pd.DataFrame, cpl: pd.DataFrame | None,
+                    non_partants: set[tuple[str, int]] | None = None) -> np.ndarray:
+    """Retour pour 1 € d'un couplé joué (impact de la mise inclus), comme le backtest.
+
+    Gagnant si le rapport définitif est > 0 (table `couples`, qui contient tous les combinés gagnants) ;
+    non-partant dans la paire → remboursé ; NaN si l'arrivée n'est pas connue ou le gain indécidable.
+    """
     arr = courses.set_index("course_id")["arrivee"].to_dict()
     pub = {} if cpl is None else {(r.course_id, r.pari, r.combi): r for r in cpl.itertuples(index=False)}
+    trj = couples.estimer_trj(cpl) if cpl is not None and not cpl.empty else dict(couples.TRJ_DEFAUT)
+    np_ = non_partants or set()
     out = []
     for r in sig.itertuples(index=False):
         mise = float(getattr(r, "mise_ref", 0.0) or 0.0)
-        a = [int(x) for x in str(arr.get(r.course_id) or "").split("-") if x.strip().isdigit()]
         paire = {int(x) for x in str(r.nom).split("-")}
-        if len(a) < 2:
+        if any((r.course_id, n) in np_ for n in paire):
+            out.append(1.0)
+            continue
+        pos = _positions(arr.get(r.course_id))
+        if len(pos) < 2:
             out.append(np.nan)
             continue
-        gagne = paire == set(a[:2]) if r.pari == "CG" else paire <= set(a[:3])
         c = pub.get((r.course_id, r.pari, r.nom))
-        if not gagne:
-            out.append(0.0)
-        elif c is None or c.div <= 0:
-            out.append(np.nan)
-        else:
-            out.append(max(c.div * c.mise / (c.mise + mise) * (c.total + mise) / c.total, 1.05))
+        if c is not None:
+            out.append(couples.retour(r.pari, c.div, c.mise, c.total, mise, trj[r.pari]))
+            continue
+        possibles = _dans_les(pos, 2 if r.pari == "CG" else 3)
+        out.append(0.0 if not paire <= possibles else np.nan)  # gagnant sans rapport publié : indécidable
     return np.array(out, dtype=float)
 
 

@@ -22,6 +22,7 @@ COLS_COURSE = [
     "quinte",
     "depart_ts",
     "nb_partants",
+    "nb_declares",
     "pool_g",
     "pool_p",
     "nb_places_payees",
@@ -55,7 +56,11 @@ def preparer(courses: pd.DataFrame, partants: pd.DataFrame, resultats: bool = Tr
             df[col] = pd.to_numeric(df[col], errors="coerce").astype(float)
     df = probas.completer_mises(df)
     df = df[df["p_mkt"].notna()]
-    df["k_places"] = df["nb_partants"].fillna(0).astype(int).map(probas.places_payees)
+    # Le PMU fixe le nombre de places sur les partants DÉCLARÉS (≥ 8 → 3 places, même s'il ne reste que 5 à 7 partants)
+    nb = df["nb_partants"].fillna(0).astype(int)
+    decl = pd.to_numeric(df["nb_declares"], errors="coerce") if "nb_declares" in df.columns else nb
+    df["k_places"] = np.where(nb >= 4, np.maximum(decl.fillna(nb), nb).astype(int), nb)
+    df["k_places"] = df["k_places"].map(probas.places_payees)
     df["rang_mkt"] = df.groupby("course_id")["p_mkt"].rank(ascending=False, method="first")
     if resultats:
         df["gagnant"] = (df["div_g"].fillna(0) > 0).astype(int)

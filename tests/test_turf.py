@@ -239,4 +239,13 @@ def test_regler_couples():
                         "mise": [100.0, 50.0], "total": [1000.0, 800.0], "div": [7.9, 4.5]})
     r = _regler_couples(sig, courses, cpl)
     assert abs(r[0] - 7.9 * 100 / 105 * 1005 / 1000) < 1e-9 and r[1] == 0.0
-    assert abs(r[2] - 4.5 * 50 / 55 * 805 / 800) < 1e-9
+    assert abs(r[2] - (1 + (3 * 50 * 3.5 - (1 - 0.776) * 5) / (3 * 55))) < 1e-9  # règle PMU du couplé placé
+    # ex æquo, gagnant hors top 12 (mise 0 → déduite), non-partant remboursé, perdant non publié
+    sig = pd.DataFrame({"course_id": ["d"] * 4, "pari": ["CG", "CG", "CG", "CP"], "nom": ["4-7", "3-9", "5-9", "4-9"],
+                        "mise_ref": [5.0] * 4})
+    courses = pd.DataFrame({"course_id": ["d"], "arrivee": ["4=7-12-3"]})
+    cpl = pd.DataFrame({"course_id": ["d"], "pari": ["CG"], "combi": ["4-7"], "mise": [0.0], "total": [1000.0], "div": [20.0]})
+    r = _regler_couples(sig, courses, cpl, {("d", 5)})
+    s_impl = 0.79 * 1000 / 20.0
+    assert abs(r[0] - 20.0 * s_impl / (s_impl + 5) * 1005 / 1000) < 1e-9
+    assert r[1] == 0.0 and r[2] == 1.0 and r[3] == 0.0

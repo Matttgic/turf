@@ -57,6 +57,13 @@ def lignes(combi: dict | None, rapports: list | None, course_id: str) -> list[di
             k = _cle(nums)
             out.append({"course_id": course_id, "pari": code, "combi": k, "mise": (c.get("totalEnjeu") or 0) / 100.0,
                         "total": total, "div": divs.get((code, k), 0.0)})
+    # combinés gagnants hors des 12 publiés (mise inconnue = 0) : nécessaires au règlement
+    vus = {(r["pari"], r["combi"]) for r in out}
+    totaux = {r["pari"]: r["total"] for r in out}
+    for (code, k), dv in divs.items():
+        if (code, k) not in vus and dv > 0:
+            out.append({"course_id": course_id, "pari": code, "combi": k, "mise": 0.0,
+                        "total": totaux.get(code, 0.0), "div": dv})
     return out
 
 
@@ -112,7 +119,7 @@ def estimer_trj(c: pd.DataFrame) -> dict[str, float]:
     les 3 combinaisons gagnantes sont publiées.
     """
     out = dict(TRJ_DEFAUT)
-    w = c[(c["div"] > 0) & (c["total"] > 0)]
+    w = c[(c["div"] > 0) & (c["total"] > 0) & (c["mise"] > 0)]
     x = w[w["pari"] == "CG"]
     if len(x) >= 200:
         out["CG"] = float((x["div"] * x["mise"] / x["total"]).median())
@@ -124,6 +131,26 @@ def estimer_trj(c: pd.DataFrame) -> dict[str, float]:
     return out
 
 
+def retour(pari: str, div: float, s: float, total: float, mise: float, trj: float) -> float:
+    """Retour pour 1 € d'un combiné, impact de sa propre mise inclus ; 0 si perdant.
+
+    s = mise publiée sur la combinaison (0 si inconnue : CG → déduite du rapport, CP → impact ignoré).
+    """
+    if not div or div <= 0:
+        return 0.0
+    if mise <= 0 or total <= 0:
+        return float(div)
+    if pari == "CG":
+        s = s if s > 0 else trj * total / div
+        return max(div * s / (s + mise) * (total + mise) / total, RAPPORT_MIN)
+    if s <= 0:
+        return float(div)
+    return max(1 + (3 * s * (div - 1) - (1 - trj) * mise) / (3 * (s + mise)), RAPPORT_MIN)
+
+
+RAPPORT_MIN = 1.05
+
+
 def _mises_cp(cc: pd.DataFrame, idx: dict[int, int], q: np.ndarray) -> np.ndarray:
     """Matrice des mises couplé placé : publiées, sinon reste du pool réparti ∝ q_i q_j."""
     n = len(q)
@@ -132,7 +159,7 @@ def _mises_cp(cc: pd.DataFrame, idx: dict[int, int], q: np.ndarray) -> np.ndarra
     total = 0.0
     for r in cc.itertuples(index=False):
         a, b = (int(x) for x in r.combi.split("-"))
-        if a in idx and b in idx:
+        if a in idx and b in idx and r.mise > 0:
             i, j = idx[a], idx[b]
             s[i, j] = s[j, i] = r.mise
             connu[i, j] = connu[j, i] = True
@@ -187,15 +214,14 @@ def esperances(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_mod", mise: 
                 continue
             if r.pari == "CG":
                 rap = max(trj["CG"] * (r.total + mise) / (r.mise + mise), 1.05)
-                ret = max(r.div * r.mise / (r.mise + mise) * (r.total + mise) / r.total, 1.05) if r.div > 0 else 0.0
+                ret = retour("CG", r.div, r.mise, r.total, mise, trj["CG"])
             else:  # rapport attendu sachant la paire placée : moyenne sur le 3e cheval
                 i, j = idx[a], idx[b]
                 w3 = t3[i, j]
                 S = s_cp[i, j] + mise + s_cp[i] + s_cp[j]  # S pour chaque 3e cheval possible
                 r3 = np.maximum(1 + (trj["CP"] * (r.total + mise) - S) / (3 * (s_cp[i, j] + mise)), 1.05)
                 rap = float((w3 * r3).sum() / w3.sum()) if w3.sum() > 0 else 1.05
-                ret = max(1 + (3 * r.mise * (r.div - 1) - (1 - trj["CP"]) * mise) / (3 * (r.mise + mise)), 1.05) \
-                    if r.div > 0 else 0.0
+                ret = retour("CP", r.div, r.mise, r.total, mise, trj["CP"])
             rows.append({"course_id": cid, "pari": r.pari, "combi": r.combi, "proba": pr, "rapport_estime": rap,
                          "ev": pr * rap, "retour": ret})
     return pd.DataFrame(rows, columns=["course_id", "pari", "combi", "proba", "rapport_estime", "ev", "retour"])
