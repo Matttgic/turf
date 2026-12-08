@@ -22,6 +22,8 @@ API publique `online.turfinfo.api.pmu.fr/rest/client/1/programme/…` (spéciali
 
 **cotes** (live) : un relevé par cheval à T-30, T-10 et T-4 min : `ts`, `minutes_avant`, `releve`, `cote`, `mise_g`, `mise_p`, `pool_g`, `pool_p`.
 
+**cotes_couples**, **cotes_cg** (live) : à chaque relevé (T-30, T-10, T-4), les 12 combinaisons publiées des couplés (mises) et la matrice complète du couplé gagnant (rapports probables), pour mesurer la dérive jusqu'au départ.
+
 **paper** (live) : un signal par stratégie et par cheval à T-4 : cote et pools vus, probabilités, `ev`, puis après règlement `cote_finale`, `retour` (pour 1 €, impact de `mise_ref` inclus), `gain`.
 
 **couples** : 12 combinaisons les plus jouées des pools e-Couplé gagnant (`CG`) et e-Couplé placé (`CP`) : `course_id`, `pari`, `combi` (`4-16`), `mise` et `total` (€), `div` (€ pour 1 €, 0 si perdante). Collecté avec chaque journée (aucune requête en plus).

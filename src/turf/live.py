@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from . import couples
+from . import couples, masses
 from . import features as ft
 from . import normalize as nz
 from . import probas, sportinglife
@@ -98,6 +98,11 @@ def releve_course(client: PmuClient, d: date, course: dict) -> tuple[pd.DataFram
     crow.update(resume)
     prep = preparer(pd.DataFrame([crow]), pd.DataFrame(rows), resultats=False)
     prep.attrs["couples"] = pd.DataFrame(couples.lignes(combi, None, course["course_id"]), columns=couples.COLONNES)
+    try:  # matrice complète du couplé gagnant (dérive T-30 → T-4 → départ)
+        prep.attrs["matrice"] = pd.DataFrame(masses.lignes_matrice(client.rapports_probables(d, r, c), course["course_id"]),
+                                             columns=masses.COLS_CG)
+    except Exception as exc:
+        log.warning("Matrice couplé %s : %s", course["course_id"], exc)
     return cotes, prep
 
 
@@ -245,6 +250,10 @@ def veiller(
                     continue
                 cotes["releve"] = label
                 store.append("cotes", d, cotes)
+                for nom_table, attr in (("cotes_couples", "couples"), ("cotes_cg", "matrice")):
+                    x = prep.attrs.get(attr)
+                    if x is not None and not x.empty:
+                        store.append(nom_table, d, x.drop(columns=["div"], errors="ignore").assign(releve=label, ts=now_ms()))
                 faits.add((c["course_id"], label))
                 n_rel += 1
                 if label == DECISION:
