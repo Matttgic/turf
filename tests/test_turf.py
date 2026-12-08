@@ -112,7 +112,7 @@ def test_preparer_complete_les_mises():
     assert df["mise_g_c"].sum() == pytest.approx(1000.0)  # reliquat attribué au n°3
     assert df["p_mkt"].sum() == pytest.approx(1.0)
     assert df.loc[df["num"] == 2, "gagnant"].item() == 1
-    assert (df["k_places"] == 0).all()  # 3 partants : pas de simple placé
+    assert (df["k_places"] == 2).all()  # 3 partants sur 4 déclarés : le PMU paie 2 places (cf. nb_places_payees)
 
 
 # ---------------------------------------------------------------- probabilités

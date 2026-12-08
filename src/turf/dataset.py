@@ -59,8 +59,8 @@ def preparer(courses: pd.DataFrame, partants: pd.DataFrame, resultats: bool = Tr
     # Le PMU fixe le nombre de places sur les partants DÉCLARÉS (≥ 8 → 3 places, même s'il ne reste que 5 à 7 partants)
     nb = df["nb_partants"].fillna(0).astype(int)
     decl = pd.to_numeric(df["nb_declares"], errors="coerce") if "nb_declares" in df.columns else nb
-    df["k_places"] = np.where(nb >= 4, np.maximum(decl.fillna(nb), nb).astype(int), nb)
-    df["k_places"] = df["k_places"].map(probas.places_payees)
+    k = np.maximum(decl.fillna(nb), nb).astype(int).map(probas.places_payees)
+    df["k_places"] = np.minimum(k, np.maximum(nb - 1, 0))  # 3 partants sur 4+ déclarés : 2 places
     df["rang_mkt"] = df.groupby("course_id")["p_mkt"].rank(ascending=False, method="first")
     if resultats:
         df["gagnant"] = (df["div_g"].fillna(0) > 0).astype(int)
