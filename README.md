@@ -36,7 +36,7 @@ Détails des stratégies : [docs/STRATEGIES.md](docs/STRATEGIES.md). Format des 
    - **Collecte quotidienne** (7 h 17) : résultats de la veille, règlement du paper trading, `BILAN_PAPER.md`.
    - **Veille des courses** (≈ 9 h 35 → dernière course) : relevés et signaux.
    - **Backtest** (lundi) : `donnees/rapports/BACKTEST.md`.
-4. Alertes Telegram (facultatif) : secrets `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID`. Variable `TURF_ALERTES` = stratégies à notifier (défaut : `placemod_P_1.10,modele_G_1.15`). Variable `TURF_MISE` = mise de référence en € (défaut 5).
+4. Alertes Telegram (facultatif) : secrets `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID`. Variable `TURF_ALERTES` = stratégies à notifier (défaut : `placemod_P_fav,drz_P_fav`). Variable `TURF_MISE` = mise de référence en € (défaut 5).
 5. Arrêt de la veille : variable de dépôt `VEILLE_AUTO=non`.
 
 ## En local

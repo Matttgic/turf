@@ -33,7 +33,7 @@ PARIS_TZ = ZoneInfo("Europe/Paris")
 RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0}
 DECISION = "T-4"
 STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]
-ALERTES_DEFAUT = "placemod_P_1.10,modele_G_1.15"
+ALERTES_DEFAUT = "placemod_P_fav,drz_P_fav"
 
 
 def now_ms() -> int:

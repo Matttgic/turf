@@ -38,7 +38,7 @@ class Store:
         buf = io.BytesIO()
         with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as gz:
             gz.write(text.encode("utf-8"))
-        tmp = p.with_suffix(".tmp")
+        tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")  # unique : écritures concurrentes sûres
         tmp.write_bytes(buf.getvalue())
         tmp.replace(p)
         return p
