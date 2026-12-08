@@ -1,13 +1,10 @@
-node_modules
-.next
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
 .env
-.env.local
-.env.*.local
-.vercel
-.DS_Store
-*.log
-
-*.tsbuildinfo
-
-# Local provider diagnostics (never keys or raw API responses)
-.local/
+# Données locales : la collecte publiée vit sur la branche `donnees`.
+/data/
+/donnees/
+/rapports/

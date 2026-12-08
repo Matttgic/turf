@@ -1,0 +1,55 @@
+name: Rattrapage historique
+
+# Collecte l'historique PMU sur une période (les jours déjà présents sont sautés).
+# Se relance tout seul tant qu'il reste des journées à collecter.
+on:
+  workflow_dispatch:
+    inputs:
+      debut:
+        description: "Première date (AAAA-MM-JJ)"
+        required: true
+        default: "2023-01-01"
+      fin:
+        description: "Dernière date (AAAA-MM-JJ, défaut : hier)"
+        required: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: rattrapage
+  cancel-in-progress: false
+
+jobs:
+  rattrapage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      TURF_DATA_DIR: donnees
+      FIN: ${{ inputs.fin || 'hier' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: scripts/donnees.sh preparer
+      - name: Collecte par tranches de 45 minutes
+        run: |
+          for tranche in 1 2 3 4 5 6; do
+            python -m turf rattrapage --debut "${{ inputs.debut }}" --fin "$FIN" --budget-min 45
+            scripts/donnees.sh publier "Rattrapage ${{ inputs.debut }} → $FIN"
+            if [ "$(python -m turf manquants --debut "${{ inputs.debut }}" --fin "$FIN")" = "0" ]; then break; fi
+          done
+      - name: Relancer s'il reste des journées
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reste=$(python -m turf manquants --debut "${{ inputs.debut }}" --fin "$FIN")
+          echo "Journées restantes : $reste"
+          if [ "$reste" != "0" ]; then
+            gh workflow run rattrapage.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" \
+              -f debut="${{ inputs.debut }}" -f fin="${{ inputs.fin }}"
+          fi

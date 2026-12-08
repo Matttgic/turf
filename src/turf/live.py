@@ -1,0 +1,281 @@
+"""Mode réel : relevés pré-course, signaux des stratégies, paper trading, règlement et alertes.
+
+Le pari mutuel paie la cote finale, inconnue au moment de jouer : seul ce journal
+« en conditions réelles » mesure l'écart entre l'espérance vue à T-4 min et le rapport payé.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+import requests
+
+from . import features as ft
+from . import normalize as nz
+from . import probas
+from .backtest import bilan, ev_place_modele, preparer_variables, regler
+from .dataset import estimer_trj, preparer
+from .model import LogitBinaire, LogitConditionnel
+from .pmu import PmuClient
+from .store import Store
+from .strategies import STRATEGIES, esperances
+
+log = logging.getLogger("turf.live")
+
+PARIS_TZ = ZoneInfo("Europe/Paris")
+RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0}
+DECISION = "T-4"
+STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]
+ALERTES_DEFAUT = "placemod_P_1.10,modele_G_1.15"
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+# --------------------------------------------------------------------------
+# Contexte : modèles entraînés sur l'historique
+# --------------------------------------------------------------------------
+@dataclass
+class Contexte:
+    historique: pd.DataFrame
+    alpha: float
+    trj_g: float
+    trj_p: float
+    modele: LogitConditionnel | None
+    modele_matin: LogitConditionnel | None
+    modele_place: LogitBinaire | None = None
+
+
+def aujourdhui() -> date:
+    return datetime.now(PARIS_TZ).date()
+
+
+def contexte(store: Store, jours: int = 400, mise: float = 5.0) -> Contexte:
+    from .dataset import charger
+
+    debut = aujourdhui() - timedelta(days=jours)
+    hist = charger(store, debut, aujourdhui() - timedelta(days=1))
+    if hist.empty:
+        log.warning("Pas d'historique : seules les stratégies de marché seront évaluées.")
+        return Contexte(hist, 1.0, probas.TRJ_GAGNANT, probas.TRJ_PLACE, None, None)
+    trj_g, trj_p = estimer_trj(hist)
+    alpha = probas.ajuster_alpha(hist["p_mkt"], hist["gagnant"], hist["course_id"])
+    f = preparer_variables(hist, mise)
+    mod = LogitConditionnel(ft.FEATURES).fit(f)
+    mod_m = LogitConditionnel(ft.FEATURES_MATIN).fit(f)
+    mod_p = LogitBinaire(ft.FEATURES_PLACE).fit(f[f["k_places"] > 0])
+    log.info("Contexte : %d partants, α=%.3f, trj_g=%.3f, trj_p=%.3f", len(hist), alpha, trj_g, trj_p)
+    return Contexte(hist, alpha, trj_g, trj_p, mod, mod_m, mod_p)
+
+
+# --------------------------------------------------------------------------
+# Relevé + signaux pour une course
+# --------------------------------------------------------------------------
+def releve_course(client: PmuClient, d: date, course: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Renvoie (lignes cotes, lignes partants au format historique) à l'instant présent."""
+    r, c = course["reunion"], course["course"]
+    part = client.participants(d, r, c)
+    combi = client.combinaisons(d, r, c)
+    ts = now_ms()
+    cotes = pd.DataFrame(nz.snapshot_rows(part, combi, course["course_id"], ts, course.get("depart_ts")))
+    rows, resume = nz.partants(part, d, r, c, combi, None)
+    crow = dict(course)
+    crow.update(resume)
+    prep = preparer(pd.DataFrame([crow]), pd.DataFrame(rows), resultats=False)
+    return cotes, prep
+
+
+def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFrame:
+    if prep.empty or prep["pool_g"].isna().all():
+        return pd.DataFrame()
+    df = prep.sort_values(["course_id", "num"]).reset_index(drop=True)
+    df["p_cal"] = probas.puissance(df["p_mkt"], df["course_id"], ctx.alpha)
+    df = esperances(df, "p_mkt", "brut", probas.TRJ_GAGNANT, probas.TRJ_PLACE, mise)
+    if ctx.modele is not None:
+        # Variables historiques (driver, entraîneur, cheval) : seul le passé utile est joint.
+        h = ctx.historique
+        h = h[
+            h["date"].lt(df["date"].iloc[0])
+            & (h["driver"].isin(df["driver"]) | h["entraineur"].isin(df["entraineur"]) | h["id_cheval"].isin(df["id_cheval"]))
+        ]
+        ids = set(df["course_id"])
+        f = ft.construire(pd.concat([h, df], ignore_index=True))
+        f = f[f["course_id"].isin(ids)].sort_values(["course_id", "num"]).reset_index(drop=True)
+        df["p_mod"] = ctx.modele.predict(f).to_numpy()
+        df["p_matin"] = ctx.modele_matin.predict(f).to_numpy()
+        df["ev_g_matin"] = df["p_matin"] * df["cote_ref"]
+        if ctx.modele_place is not None:
+            df["pp_pm"] = ctx.modele_place.predict(f).where(f["k_places"] > 0).to_numpy()
+            df["ev_p_pm"] = ev_place_modele(df, df["pp_pm"])
+    df = esperances(df, "p_cal", "cal", ctx.trj_g, ctx.trj_p, mise)
+    if "p_mod" in df.columns:
+        df = esperances(df, "p_mod", "mod", ctx.trj_g, ctx.trj_p, mise)
+    out = []
+    for s in STRATS_LIVE:
+        try:
+            m = s.selection(df).fillna(False).astype(bool)
+        except KeyError:
+            continue
+        if s.pari == "P":
+            m &= df["k_places"] > 0
+        for _, row in df[m].iterrows():
+            out.append(
+                {
+                    "strategie": s.nom,
+                    "pari": s.pari,
+                    "course_id": row["course_id"],
+                    "num": int(row["num"]),
+                    "nom": row["nom"],
+                    "cote_vue": row["cote"],
+                    "cote_ref": row["cote_ref"],
+                    "p_mkt": round(float(row["p_mkt"]), 4),
+                    "p_mod": round(float(row["p_mod"]), 4) if "p_mod" in row and pd.notna(row["p_mod"]) else np.nan,
+                    "ev": round(float(row[s.ev]), 4) if s.ev and pd.notna(row.get(s.ev)) else np.nan,
+                    "mise_g_vue": row["mise_g_c"],
+                    "mise_p_vue": row["mise_p_c"],
+                    "pool_g_vue": row["pool_g"],
+                    "pool_p_vue": row["pool_p"],
+                }
+            )
+    return pd.DataFrame(out)
+
+
+# --------------------------------------------------------------------------
+# Alertes Telegram (optionnelles)
+# --------------------------------------------------------------------------
+def alerter(sig: pd.DataFrame, course: dict) -> None:
+    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not token or not chat or sig.empty:
+        return
+    voulues = set(filter(None, os.environ.get("TURF_ALERTES", ALERTES_DEFAUT).split(",")))
+    sig = sig[sig["strategie"].isin(voulues)]
+    if sig.empty:
+        return
+    lignes = [
+        f"🏇 R{course['reunion']}C{course['course']} {course.get('hippodrome', '')} — départ {str(course.get('depart', ''))[11:16]}"
+    ]
+    for _, s in sig.iterrows():
+        typ = "GAGNANT" if s["pari"] == "G" else "PLACÉ"
+        lignes.append(f"• {typ} n°{s['num']} {s['nom']} (cote {s['cote_vue']}) EV {s['ev']:.2f} [{s['strategie']}]")
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat, "text": "\n".join(lignes)},
+            timeout=15,
+        )
+    except requests.RequestException as exc:
+        log.warning("Telegram : %s", exc)
+
+
+# --------------------------------------------------------------------------
+# Boucle de veille
+# --------------------------------------------------------------------------
+def _deja_faits(store: Store, d: date) -> set[tuple[str, str]]:
+    old = store.read("cotes", d)
+    if old is None or old.empty or "releve" not in old.columns:
+        return set()
+    return set(zip(old["course_id"], old["releve"]))
+
+
+def veiller(
+    client: PmuClient,
+    store: Store,
+    duree_min: float,
+    mise: float = 5.0,
+    pause_s: float = 20.0,
+    d: date | None = None,
+) -> dict:
+    """Surveille les courses du jour pendant `duree_min` minutes (ou jusqu'à la dernière course)."""
+    d = d or aujourdhui()
+    fin = time.monotonic() + duree_min * 60
+    ctx = contexte(store, mise=mise)
+    faits = _deja_faits(store, d)
+    prog_t, courses = 0.0, []
+    n_rel = n_sig = 0
+    termine = False
+    while time.monotonic() < fin:
+        if time.monotonic() - prog_t > 900 or not courses:
+            courses = [c for c in nz.courses_du_programme(client.programme(d) or {}, d) if c.get("offre_sg")]
+            prog_t = time.monotonic()
+        t = now_ms()
+        a_venir = [c for c in courses if c.get("depart_ts") and c["depart_ts"] > t - 60_000 and not nz.course_terminee(c)]
+        if not a_venir:
+            log.info("Plus aucune course à venir aujourd'hui.")
+            termine = True
+            break
+        for c in a_venir:
+            mins = (c["depart_ts"] - t) / 60000
+            for label, cible in RELEVES.items():
+                if (c["course_id"], label) in faits or not (cible - 3.0 < mins <= cible):
+                    continue
+                try:
+                    cotes, prep = releve_course(client, d, c)
+                except Exception as exc:
+                    log.warning("Relevé %s %s : %s", c["course_id"], label, exc)
+                    continue
+                cotes["releve"] = label
+                store.append("cotes", d, cotes)
+                faits.add((c["course_id"], label))
+                n_rel += 1
+                if label == DECISION:
+                    sig = signaux_course(prep, ctx, mise)
+                    if not sig.empty:
+                        sig.insert(0, "ts", now_ms())
+                        sig.insert(1, "minutes_avant", round(mins, 2))
+                        sig.insert(2, "date", d.isoformat())
+                        sig["mise_ref"] = mise
+                        store.append("paper", d, sig)
+                        n_sig += len(sig)
+                        alerter(sig, c)
+                log.info("%s %s (%.1f min) : relevé ok", c["course_id"], label, mins)
+        time.sleep(pause_s)
+    return {"date": d.isoformat(), "releves": n_rel, "signaux": n_sig, "termine": termine}
+
+
+# --------------------------------------------------------------------------
+# Règlement du paper trading et bilan
+# --------------------------------------------------------------------------
+def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
+    paper = store.read("paper", d)
+    part = store.read("partants", d)
+    courses = store.read("courses", d)
+    if paper is None or paper.empty or part is None or courses is None:
+        return None
+    fin = preparer(courses, part, resultats=True)
+    fin["_somme_places"] = fin["mise_p_c"].where(fin["div_p"] > 0, 0.0).groupby(fin["course_id"]).transform("sum")
+    keep = ["course_id", "num", "cote", "div_g", "div_p", "pool_g", "pool_p", "mise_g_c", "mise_p_c", "_somme_places", "mois", "discipline"]
+    base = paper.drop(columns=[c for c in ("cote_finale", "retour", "gain", "regle", "mois", "discipline") if c in paper.columns])
+    m = base.merge(fin[keep], on=["course_id", "num"], how="left")
+    retour = pd.Series(np.nan, index=m.index)
+    for pari in ("G", "P"):
+        sel = m["pari"].eq(pari) & m["div_g"].notna()
+        if sel.any():
+            mise = float(m.loc[sel, "mise_ref"].iloc[0]) if "mise_ref" in m.columns else 0.0
+            retour[sel] = regler(m[sel], pari, mise).to_numpy()
+    m["cote_finale"] = m["cote"]
+    m["retour"] = retour
+    m["gain"] = m["retour"] - 1
+    m["regle"] = m["retour"].notna()
+    out = m.drop(columns=["cote", "div_g", "div_p", "pool_g", "pool_p", "mise_g_c", "mise_p_c", "_somme_places"])
+    store.write("paper", d, out)
+    return out
+
+
+def bilan_paper(store: Store) -> pd.DataFrame:
+    p = store.read_range("paper")
+    if p.empty or "regle" not in p.columns:
+        return pd.DataFrame()
+    p = p[p["regle"].fillna(False).astype(bool)].copy()
+    if p.empty:
+        return pd.DataFrame()
+    p["mois"] = p["date"].str[:7]
+    p["cote"] = p["cote_vue"]
+    return bilan(p)

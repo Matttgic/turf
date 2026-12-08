@@ -1,0 +1,45 @@
+name: Backtest
+
+# Backtest walk-forward sur toutes les données de la branche `donnees`.
+# Rapport publié dans donnees/rapports/ et en artefact.
+on:
+  workflow_dispatch:
+    inputs:
+      mise:
+        description: "Mise simulée (€) pour l'impact sur le pool"
+        required: false
+        default: "5"
+  schedule:
+    - cron: "23 7 * * 1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backtest
+  cancel-in-progress: true
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TURF_DATA_DIR: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: scripts/donnees.sh preparer
+      - name: Backtest
+        run: |
+          mkdir -p donnees/rapports
+          python -m turf backtest --mise "${{ inputs.mise || '5' }}" --sortie donnees/rapports/BACKTEST.md
+          rm -f donnees/rapports/BACKTEST.paris.csv.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backtest
+          path: donnees/rapports/BACKTEST.md
+      - run: scripts/donnees.sh publier "Backtest $(date -u +%Y-%m-%d)"

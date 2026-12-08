@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "turf"
+version = "0.1.0"
+description = "Collecte PMU, modèles de probabilité et tests de stratégies de paris hippiques (simple gagnant / simple placé)."
+requires-python = ">=3.11"
+dependencies = [
+  "requests>=2.31",
+  "numpy>=1.26",
+  "pandas>=2.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+turf = "turf.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

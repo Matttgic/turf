@@ -1,0 +1,39 @@
+name: Collecte quotidienne
+
+# Chaque matin : rapports définitifs de la veille, règlement du paper trading,
+# bilan publié sur la branche `donnees`.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Date à collecter (AAAA-MM-JJ, défaut : hier)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURF_DATA_DIR: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: scripts/donnees.sh preparer
+      - name: Collecte
+        run: python -m turf collecte --date "${{ inputs.date || 'hier' }}"
+      - name: Bilan du paper trading
+        run: python -m turf bilan > /dev/null
+      - run: scripts/donnees.sh publier "Collecte ${{ inputs.date || 'de la veille' }}"

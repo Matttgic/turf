@@ -1,0 +1,205 @@
+from datetime import date
+from itertools import permutations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from turf import normalize as nz
+from turf import probas
+from turf.backtest import regler
+from turf.dataset import preparer
+from turf.features import parse_musique
+from turf.model import LogitBinaire, LogitConditionnel
+from turf.store import Store
+
+D = date(2026, 12, 7)
+
+
+# ---------------------------------------------------------------- musique
+def test_parse_musique_trot_et_annees():
+    pos, annee = parse_musique("9a1a1aDa7a5aDa(25)4aDa")
+    assert pos == [9, 1, 1, 12, 7, 5, 12, 4, 12]
+    assert annee == 7
+
+
+def test_parse_musique_zero_et_vide():
+    assert parse_musique("0p1p")[0] == [11, 1]
+    assert parse_musique(None) == ([], 0)
+
+
+# ---------------------------------------------------------------- normalisation
+PROG = {
+    "programme": {
+        "reunions": [
+            {
+                "pays": {"code": "FRA"},
+                "hippodrome": {"code": "VIN", "libelleCourt": "VINCENNES"},
+                "nature": "DIURNE",
+                "audience": "NATIONAL",
+                "parisEvenement": [{"codePari": "E_QUINTE_PLUS", "course": {"numReunion": 1, "numOrdre": 1}}],
+                "courses": [
+                    {
+                        "numReunion": 1,
+                        "numOrdre": 1,
+                        "heureDepart": 1796648220000,
+                        "timezoneOffset": 3600000,
+                        "discipline": "ATTELE",
+                        "statut": "ARRIVEE_DEFINITIVE_COMPLETE",
+                        "ordreArrivee": [[2], [1], [3]],
+                        "paris": [{"codePari": "E_SIMPLE_GAGNANT"}, {"codePari": "E_SIMPLE_PLACE"}],
+                        "nombreDeclaresPartants": 4,
+                    }
+                ],
+            }
+        ]
+    }
+}
+
+PART = {
+    "participants": [
+        {"numPmu": n, "nom": f"C{n}", "idCheval": f"C{n}", "statut": "PARTANT" if n != 4 else "NON_PARTANT",
+         "musique": "1a2a", "dernierRapportDirect": {"rapport": cote}, "dernierRapportReference": {"rapport": cote},
+         "ordreArrivee": arr}
+        for n, cote, arr in [(1, 2.0, 2), (2, 3.0, 1), (3, 6.0, 3), (4, None, None)]
+    ]
+}
+COMBI = {
+    "combinaisons": [
+        {"pariType": "E_SIMPLE_GAGNANT", "totalEnjeu": 100000, "updateTime": 1,
+         "listeCombinaisons": [{"combinaison": [1], "totalEnjeu": 50000}, {"combinaison": [2], "totalEnjeu": 30000}]},
+        {"pariType": "E_SIMPLE_PLACE", "totalEnjeu": 60000, "updateTime": 1,
+         "listeCombinaisons": [{"combinaison": [1], "totalEnjeu": 30000}, {"combinaison": [2], "totalEnjeu": 20000},
+                               {"combinaison": [3], "totalEnjeu": 10000}]},
+    ]
+}
+RAPPORTS = [
+    {"typePari": "E_SIMPLE_GAGNANT", "rembourse": False, "miseBase": 100,
+     "rapports": [{"combinaison": "2", "dividendePourUnEuro": 290}]},
+    {"typePari": "E_SIMPLE_PLACE", "rembourse": False, "miseBase": 100,
+     "rapports": [{"combinaison": "2", "dividendePourUnEuro": 130}, {"combinaison": "1", "dividendePourUnEuro": 110}]},
+]
+
+
+def test_courses_du_programme():
+    rows = nz.courses_du_programme(PROG, D)
+    assert len(rows) == 1
+    r = rows[0]
+    assert r["course_id"] == "2026-12-07_R1C1"
+    assert r["arrivee"] == "2-1-3"
+    assert r["quinte"] and r["offre_sg"] and r["offre_sp"]
+    assert r["depart"].startswith("2026-12-07T")
+
+
+def test_partants_dividendes_et_pools():
+    rows, resume = nz.partants(PART, D, 1, 1, COMBI, RAPPORTS)
+    by = {r["num"]: r for r in rows}
+    assert by[2]["div_g"] == pytest.approx(2.9)
+    assert by[1]["div_g"] == 0.0
+    assert by[1]["div_p"] == pytest.approx(1.1)
+    assert by[3]["div_p"] == 0.0
+    assert np.isnan(by[4]["div_g"])  # non-partant : remboursé, hors analyse
+    assert by[1]["mise_g"] == 500.0 and np.isnan(by[3]["mise_g"])
+    assert resume["pool_g"] == 1000.0 and resume["nb_partants"] == 3 and resume["nb_places_payees"] == 2
+
+
+def test_preparer_complete_les_mises():
+    rows, resume = nz.partants(PART, D, 1, 1, COMBI, RAPPORTS)
+    crow = nz.courses_du_programme(PROG, D)[0]
+    crow.update(resume)
+    df = preparer(pd.DataFrame([crow]), pd.DataFrame(rows))
+    assert len(df) == 3
+    assert df["mise_g_c"].sum() == pytest.approx(1000.0)  # reliquat attribué au n°3
+    assert df["p_mkt"].sum() == pytest.approx(1.0)
+    assert df.loc[df["num"] == 2, "gagnant"].item() == 1
+    assert (df["k_places"] == 0).all()  # 3 partants : pas de simple placé
+
+
+# ---------------------------------------------------------------- probabilités
+def test_harville_exact_et_sommes():
+    p = np.array([0.4, 0.25, 0.15, 0.1, 0.06, 0.04])
+    for k in (2, 3):
+        assert probas.proba_place(p, k).sum() == pytest.approx(k)
+    brut = np.zeros(len(p))
+    for c in permutations(range(len(p)), 3):
+        pr = p[c[0]] * p[c[1]] / (1 - p[c[0]]) * p[c[2]] / (1 - p[c[0]] - p[c[1]])
+        for i in c:
+            brut[i] += pr
+    assert np.allclose(brut, probas.proba_place(p, 3, 1.0, 1.0))
+
+
+def test_esperance_place_baisse_avec_notre_mise():
+    p = np.array([0.35, 0.25, 0.15, 0.1, 0.08, 0.04, 0.02, 0.01])
+    s = np.array([500, 900, 700, 400, 300, 200, 100, 80.0])
+    ev0, pp = probas.esperance_place(p, s, s.sum(), 3)
+    ev50, _ = probas.esperance_place(p, s, s.sum(), 3, mise=50)
+    assert (ev50 <= ev0 + 1e-12).all()
+    assert pp.sum() == pytest.approx(3)
+    assert ev0[0] > 1.0  # favori sous-joué au placé
+
+
+def test_ajuster_alpha_retrouve_le_biais():
+    rng = np.random.default_rng(0)
+    rows = []
+    for r in range(3000):
+        p = rng.dirichlet(np.ones(10))
+        true = p**1.3 / (p**1.3).sum()
+        w = rng.choice(10, p=true)
+        for i in range(10):
+            rows.append((r, p[i], int(i == w)))
+    df = pd.DataFrame(rows, columns=["course_id", "p", "g"])
+    a = probas.ajuster_alpha(df["p"], df["g"], df["course_id"])
+    assert a == pytest.approx(1.3, abs=0.08)
+
+
+# ---------------------------------------------------------------- modèles
+def test_logit_conditionnel_retrouve_beta():
+    rng = np.random.default_rng(1)
+    rows = []
+    for r in range(4000):
+        x1, x2 = rng.normal(size=8), rng.normal(size=8)
+        u = 1.0 * x1 - 0.5 * x2
+        p = np.exp(u) / np.exp(u).sum()
+        w = rng.choice(8, p=p)
+        for i in range(8):
+            rows.append((f"c{r}", x1[i], x2[i], int(i == w)))
+    df = pd.DataFrame(rows, columns=["course_id", "x1", "x2", "gagnant"])
+    m = LogitConditionnel(["x1", "x2"], l2=0.1).fit(df)
+    c = m.coefficients()
+    assert c["x1"] == pytest.approx(1.0, abs=0.1)
+    assert c["x2"] == pytest.approx(-0.5, abs=0.1)
+    p = m.predict(df)
+    assert p.groupby(df["course_id"]).sum().round(6).eq(1).all()
+
+
+def test_logit_binaire():
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=20000)
+    y = (rng.random(20000) < 1 / (1 + np.exp(-(0.5 + 2 * x)))).astype(int)
+    m = LogitBinaire(["x"], l2=0.01).fit(pd.DataFrame({"x": x, "place": y}))
+    c = m.coefficients()
+    assert c["constante"] == pytest.approx(0.5, abs=0.1)
+    assert c["x"] == pytest.approx(2.0, abs=0.15)
+
+
+# ---------------------------------------------------------------- règlement
+def test_regler_impact_de_la_mise():
+    df = pd.DataFrame(
+        {"div_g": [5.0, 0.0], "mise_g_c": [200.0, 100.0], "pool_g": [1000.0, 1000.0]}
+    )
+    assert regler(df, "G").tolist() == [5.0, 0.0]
+    adj = regler(df, "G", mise=50)
+    assert 0 < adj.iloc[0] < 5.0 and adj.iloc[1] == 0
+
+
+# ---------------------------------------------------------------- stockage
+def test_store_aller_retour_deterministe(tmp_path):
+    s = Store(tmp_path)
+    df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
+    p1 = s.write("courses", D, df).read_bytes()
+    p2 = s.write("courses", D, df).read_bytes()
+    assert p1 == p2
+    assert s.read("courses", D).equals(df)
+    s.append("courses", D, df)
+    assert len(s.read("courses", D)) == 4
+    assert s.days("courses") == [D]

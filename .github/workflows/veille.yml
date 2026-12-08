@@ -1,0 +1,60 @@
+name: Veille des courses
+
+# Relevés à T-30, T-10 et T-4 min, signaux à T-4 (paper trading) et alertes Telegram.
+# Tranches de 60 min avec publication entre chaque, puis relance automatique
+# tant qu'il reste des courses. Les horaires de secours redémarrent une chaîne arrêtée.
+# Variable de dépôt VEILLE_AUTO=non pour tout arrêter.
+on:
+  schedule:
+    - cron: "35 8 * * *"
+    - cron: "47 13 * * *"
+    - cron: "47 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: veille
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    if: vars.VEILLE_AUTO != 'non'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      TURF_DATA_DIR: donnees
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TURF_ALERTES: ${{ vars.TURF_ALERTES }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: scripts/donnees.sh preparer
+      - name: Veille par tranches de 60 minutes
+        id: veille
+        run: |
+          echo "relancer=oui" >> "$GITHUB_OUTPUT"
+          for tranche in 1 2 3 4 5; do
+            set +e
+            python -m turf veille --duree-min 60 --mise "${{ vars.TURF_MISE || '5' }}"
+            code=$?
+            set -e
+            scripts/donnees.sh publier "Veille $(date -u +%Y-%m-%dT%H:%M)Z"
+            if [ "$code" = "3" ]; then
+              echo "relancer=non" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            if [ "$code" != "0" ]; then exit "$code"; fi
+          done
+      - name: Relancer la veille
+        if: ${{ !cancelled() && steps.veille.outputs.relancer == 'oui' && vars.VEILLE_AUTO != 'non' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run veille.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
