@@ -27,7 +27,7 @@ Conséquences :
 1. **Collecte** (API publique PMU, pools pmu.fr) : programme, partants (driver/jockey, entraîneur, musique, gains, ferrure…), cote de référence (≈ T-30) et cote finale, **mises par cheval des pools gagnant et placé**, **12 combinaisons les plus jouées des couplés**, rapports définitifs. Historique disponible depuis au moins 2019. Sources de comparaison : cotes ZEturf, SP britanniques (`python -m turf externes`).
 2. **Probabilités** : marché (part du pool gagnant), marché calibré (biais favori-outsider), Harville escompté pour les places, modèle de forme façon Benter (logit conditionnel), modèle de place combinant les deux pools.
 3. **Backtest walk-forward** : chaque mois est prédit avec des paramètres appris uniquement sur les mois précédents ; règlement aux rapports réels, avec impact de la mise.
-4. **Live** : relevés à T-30, T-10, T-4, T-2 min, signaux à T-4 (T-2 pour les courses étrangères ; simples, couplés, cote britannique en direct pour les courses étrangères), paper trading, règlement le lendemain, alertes Telegram.
+4. **Live** : relevés à T-30, T-10, T-4, T-2, T-1 min ; signaux enregistrés à T-4, T-2 et T-1 (simples, couplés, matrice du couplé, cote britannique en direct pour les courses étrangères), alerte à T-2, paper trading, règlement le lendemain, alertes Telegram.
 
 Détails des stratégies : [docs/STRATEGIES.md](docs/STRATEGIES.md). Format des données : [docs/DONNEES.md](docs/DONNEES.md). Premiers résultats : [docs/RESULTATS.md](docs/RESULTATS.md).
 
@@ -39,7 +39,7 @@ Détails des stratégies : [docs/STRATEGIES.md](docs/STRATEGIES.md). Format des 
    - **Collecte quotidienne** (7 h 17) : résultats de la veille, règlement du paper trading, `BILAN_PAPER.md`.
    - **Veille des courses** (≈ 9 h 35 → dernière course) : relevés et signaux.
    - **Backtest** (lundi) : `donnees/rapports/BACKTEST.md`.
-4. Alertes Telegram (facultatif) : secrets `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID`. Variable `TURF_ALERTES` = stratégies à notifier (défaut : `placemod_P_trot,placemod_P_fav` ; ajouter `couple_CG_1.30,couple_CP_1.30,sp_P_1.05,sp_G_1.10` pour les autres pistes). Variable `TURF_MISE` = mise de référence en € (défaut 5).
+4. Alertes Telegram (facultatif) : secrets `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID`. Variable `TURF_ALERTES` = stratégies à notifier (défaut : `couple_CG_1.30,couple_CP_1.30,sp_P_1.05`, les stratégies confirmées hors échantillon ; `matrice_CG_1.30` est en paper seulement). Variable `TURF_MISE` = mise de référence en € (défaut 5).
 5. Arrêt de la veille : variable de dépôt `VEILLE_AUTO=non`.
 
 ## En local

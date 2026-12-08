@@ -106,7 +106,9 @@ PARTS = {"CG": 1, "CP": 3}
 # Couplé placé (règle PMU) : rapport = 1 + (TRJ × pool − S) / (3 × mise sur la combinaison),
 # S = mises des 3 combinaisons gagnantes. Le rapport dépend donc du 3e cheval.
 SEUILS = {"couple_CG_1.30": ("CG", 1.30), "couple_CP_1.30": ("CP", 1.30)}
+MATRICE = {"matrice_CG_1.30": (1.30, 100.0)}  # (seuil d'EV, rapport probable maximal) ; hors des 12 publiées
 DESCRIPTIONS = {
+    "matrice_CG_1.30": "Couplé gagnant hors des 12 combinaisons publiées (matrice des rapports probables, rapport ≤ 100) : EV ≥ 1,30.",
     "couple_CG_1.30": "Couplé gagnant, 12 combinaisons publiées : P(paire) du modèle × rapport attendu ≥ 1,30.",
     "couple_CP_1.30": "Couplé placé, 12 combinaisons publiées : P(paire dans les 3) du modèle × rapport attendu ≥ 1,30.",
 }
@@ -239,6 +241,38 @@ def esperances_glissantes(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_m
         trj = estimer_trj(passe) if len(passe) else dict(TRJ_DEFAUT)
         out.append(esperances(g, c, p_col, mise, trj))
     return pd.concat(out, ignore_index=True) if out else esperances(pred.iloc[:0], c, p_col, mise)
+
+
+def esperances_matrice(pred: pd.DataFrame, m: pd.DataFrame, p_col: str = "p_mod", mise: float = 0.0,
+                       trj: float = TRJ_DEFAUT["CG"], exclure: pd.DataFrame | None = None) -> pd.DataFrame:
+    """EV couplé gagnant de toutes les paires, d'après la matrice des rapports probables (table `matrice_cg`).
+
+    Mise implicite sur la paire = TRJ × pool / rapport probable ; `exclure` : combinaisons déjà publiées (top 12).
+    """
+    from . import probas
+
+    deja = set() if exclure is None else set(zip(exclure["course_id"], exclure["combi"]))
+    rows = []
+    for cid, g in pred.groupby("course_id", sort=False):
+        mm = m[m["course_id"] == cid]
+        if mm.empty or len(g) < 4:
+            continue
+        p = g[p_col].fillna(0).to_numpy(float)
+        if p.sum() <= 0:
+            continue
+        idx = {int(n): i for i, n in enumerate(g["num"])}
+        p2 = probas.probas_ensembles(p, 2)
+        for r in mm.itertuples(index=False):
+            a, b = (int(x) for x in r.combi.split("-"))
+            rp = pd.to_numeric(r.rapport, errors="coerce")
+            if a not in idx or b not in idx or not rp or rp <= 1 or rp >= 999 or (cid, r.combi) in deja or r.total <= 0:
+                continue
+            s = trj * r.total / rp
+            rap = max(trj * (r.total + mise) / (s + mise), RAPPORT_MIN)
+            pr = p2[idx[a], idx[b]]
+            rows.append({"course_id": cid, "pari": "CG", "combi": r.combi, "proba": pr, "rapport_estime": rap,
+                         "rapport_probable": rp, "ev": pr * rap})
+    return pd.DataFrame(rows, columns=["course_id", "pari", "combi", "proba", "rapport_estime", "rapport_probable", "ev"])
 
 
 def paris(ev: pd.DataFrame, pred: pd.DataFrame) -> pd.DataFrame:

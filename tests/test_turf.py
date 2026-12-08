@@ -259,3 +259,16 @@ def test_prix_live_ignore_la_prevision():
     r = {"betting": {"current_odds": "16/1", "historical_odds": []}, "bookmakerOdds": [{"decimalOdds": 7.5}]}
     assert prix_live(r) == (7.5, "bookmaker")
     assert prix_live({"betting": {"current_odds": "5/4"}}) == (2.25, "prevision")
+
+
+def test_esperances_matrice():
+    import pandas as pd
+    from turf import couples
+
+    pred = pd.DataFrame({"course_id": ["c"] * 4, "num": [1, 2, 3, 4], "p_mod": [0.25] * 4})
+    m = pd.DataFrame({"course_id": ["c"] * 3, "combi": ["1-2", "1-3", "3-4"], "rapport": [20.0, 5.0, 999.0],
+                      "tendance": [None] * 3, "grosse_prise": [False] * 3, "total": [1000.0] * 3})
+    ev = couples.esperances_matrice(pred, m, mise=0.0, trj=0.8,
+                                    exclure=pd.DataFrame({"course_id": ["c"], "combi": ["1-3"]}))
+    assert list(ev["combi"]) == ["1-2"]  # 1-3 publiée, 3-4 plafonnée à 999
+    assert abs(ev["rapport_estime"].iloc[0] - 20.0) < 1e-9 and abs(ev["ev"].iloc[0] - 20.0 / 6) < 1e-9

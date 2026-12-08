@@ -32,10 +32,12 @@ log = logging.getLogger("turf.live")
 
 PARIS_TZ = ZoneInfo("Europe/Paris")
 RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0, "T-2": 2.0, "T-1": 1.0}
-DECISION = "T-4"
-DECISION_ETRANGER = "T-2"  # courses comparées au SP : le pool PMU se forme dans les dernières minutes
+# Signaux enregistrés à chaque relevé tardif : le pool se forme dans les dernières minutes
+# (8 déc. 2026 : 23 % du pool gagnant final joué à T-4, 41 % à T-1) ; le paper dira lequel tient.
+DECISIONS = ("T-4", "T-2", "T-1")
+ALERTE = "T-2"  # relevé qui déclenche les alertes (laisse le temps de jouer)
 STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]
-ALERTES_DEFAUT = "placemod_P_trot,placemod_P_fav"
+ALERTES_DEFAUT = "couple_CG_1.30,couple_CP_1.30,sp_P_1.05"  # confirmées hors échantillon 2024-25 (pools finaux)
 
 
 def _version() -> str:
@@ -190,6 +192,15 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
                 out.append({"strategie": nom, "pari": pari, "course_id": row["course_id"], "num": -1,
                             "nom": row["combi"], "cote_vue": round(float(row["rapport_estime"]), 2),
                             "p_mod": round(float(row["proba"]), 4), "ev": round(float(row["ev"]), 4)})
+        mat = prep.attrs.get("matrice")
+        if mat is not None and not mat.empty:  # paires hors top 12 (paper seulement : volume trop élevé pour des alertes)
+            trj = (ctx.trj_couples or couples.TRJ_DEFAUT)["CG"]
+            evm = couples.esperances_matrice(df, mat, "p_mod", mise, trj, exclure=cpl[cpl["pari"] == "CG"])
+            for nom, (seuil, rmax) in couples.MATRICE.items():
+                for _, row in evm[(evm["ev"] >= seuil) & (evm["rapport_probable"] <= rmax)].iterrows():
+                    out.append({"strategie": nom, "pari": "CG", "course_id": row["course_id"], "num": -1,
+                                "nom": row["combi"], "cote_vue": round(float(row["rapport_estime"]), 2),
+                                "p_mod": round(float(row["proba"]), 4), "ev": round(float(row["ev"]), 4)})
     return pd.DataFrame(out)
 
 
@@ -282,8 +293,7 @@ def veiller(
                         store.append(nom_table, d, x.drop(columns=["div"], errors="ignore").assign(releve=label, ts=now_ms()))
                 faits.add((c["course_id"], label))
                 n_rel += 1
-                etranger = c.get("pays") in sportinglife.PAYS
-                if label == (DECISION_ETRANGER if etranger else DECISION):
+                if label in DECISIONS:
                     if c.get("pays") in sportinglife.PAYS:  # cote britannique en direct
                         try:
                             if time.monotonic() - sl_t > 1800 or not sl_jour:
@@ -302,9 +312,11 @@ def veiller(
                         sig.insert(2, "date", d.isoformat())
                         sig["mise_ref"] = mise
                         sig["version"] = VERSION
+                        sig["releve"] = label
                         store.append("paper", d, sig)
                         n_sig += len(sig)
-                        alerter(sig, c)
+                        if label == ALERTE:
+                            alerter(sig, c)
                 log.info("%s %s (%.1f min) : relevé ok", c["course_id"], label, mins)
         time.sleep(pause_s)
     return {"date": d.isoformat(), "releves": n_rel, "signaux": n_sig, "termine": termine}
@@ -403,4 +415,7 @@ def bilan_paper(store: Store) -> pd.DataFrame:
         return pd.DataFrame()
     p["mois"] = p["date"].str[:7]
     p["cote"] = p["cote_vue"]
+    if "releve" in p.columns:  # une ligne par stratégie et par relevé de décision
+        p["releve"] = p["releve"].fillna("T-4")
+        p["strategie"] = p["strategie"] + " @" + p["releve"]
     return bilan(p)

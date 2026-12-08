@@ -2,31 +2,34 @@
 
 Données : 372 jours PMU (1er déc. 2025 → 7 déc. 2026), ≈ 20 900 courses, 239 000 partants ; couplés sur 190 jours ; ZEturf sur un an ; SP britanniques pour 1 575 courses étrangères.
 Backtest walk-forward : 10 mois testés (mars → décembre 2026), modèles réappris chaque mois sur le passé seul.
+Hors échantillon : 2024-01 → 2025-11 (31 000 courses, 344 000 partants, couplés et SP inclus), stratégies et seuils gelés sur 2026.
 Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasard : aucun écart), impact d'une mise de 5 € inclus. Nombre de places payées d'après les partants déclarés (accord 99,7 % avec les rapports). Rapport complet : [BACKTEST_2026-12.md](BACKTEST_2026-12.md).
 
 ## En bref
 
-**Aucune stratégie n'est encore prouvée.** Les cinq stratégies positives décident toutes sur les pools **finaux**. Or on joue avant le départ, et l'audit montre que l'avantage se forme dans les dernières minutes :
+- **Hors échantillon, les couplés et la cote britannique tiennent.** Test sur 2024-2025, 20 mois jamais vus, stratégies et seuils gelés : couplé gagnant +15 % (z 3,7), couplé placé +10 % (z 3,2), `sp_P` +11 % (z 2,4), `sp_G` +21 % (z 1,9).
+- **Le placé au trot échoue** : +0,6 %. C'était du surajustement.
+- **La grande inconnue est l'argent tardif.** Tous ces chiffres décident sur les pools **finaux**. Or, sur les premiers relevés réels (8 déc. 2026, 5 courses), seulement **23 % du pool gagnant final est joué à T-4**, et 41 % à T-1. À T-30, les couplés perdent 16 %.
+- **Prochaine étape.** La veille enregistre désormais les signaux à T-4, T-2 et T-1 : quelques semaines de paper trading diront si l'avantage survit à une décision prise une à deux minutes avant le départ.
 
-- si on décide à T-30 au lieu du départ, les couplés passent de +21 % à **-16 %** ;
-- avec la cote PMU de T-30, `sp_G` passe de +32 % à +6 %.
-
-Seule la veille (relevés T-30, T-10, T-4, T-2, T-1, puis règlement) dira ce qui reste à T-4. Les premiers relevés réels datent du 8 décembre 2026.
-
-| Stratégie (mise 5 €) | Backtest, pools finaux [IC 95 % par journée] | Estimation réaliste | Verdict |
+| Stratégie (mise 5 €) | 2026, pools finaux [IC 95 %] | 2024-25 hors échantillon (gelée) | Verdict |
 |---|---|---|---|
-| `couple_CG_1.30` (couplé gagnant) | +21 % [+9 ; +34], z 3,2 | +5 à +16 % si 50 à 70 % du mouvement est connu à T-4 | Fragile |
-| `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 (formule PMU corrigée) | inconnue : la correction de formule est récente | Fragile |
-| `sp_G_1.10` (gagnant, étranger) | +32 % [+11 ; +55], z 2,7 | +10 à +18 % | Fragile, signal le plus plausible |
-| `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,8 | ≈ +8 % | Fragile |
-| `placemod_P_trot` (placé, trot) | +4,7 % [+1,3 ; +8,1], z 2,7 | +0 à +3 % | Fragile, marge mince |
+| `couple_CG_1.30` (couplé gagnant) | +21 % [+9 ; +34], z 3,2 | **+15 %**, z 3,7, 16/20 mois | Solide sur pools finaux ; dépend de T-1 |
+| `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 | **+10 %**, z 3,2, 15/20 mois | Idem |
+| `matrice_CG_1.30` (CG hors top 12) | +20 %, z 3,6, 9/10 mois | non testé (matrice absente en 2024-25) | Prometteur ; paper seulement (≈ 70 paris/jour) |
+| `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,8 | **+11 %**, z 2,4, 14/20 mois | Tient |
+| `sp_G_1.10` (gagnant, étranger) | +32 % [+11 ; +55], z 2,7 | **+21 %**, z 1,9, 12/20 mois | Plausible, très dispersé |
+| `placemod_P_trot` (placé, trot) | +4,7 % [+1,3 ; +8,1], z 2,7 | +0,6 %, z 0,5 | **Échoue** : surajusté |
+| `placemod_P_fav` (placé, cote ≤ 6) | +3,8 %, z 2,5 | +1,3 %, z 1,4 | Faible |
+| `drz_P_fav` (Dr Z, favoris) | +2,1 %, z 1,9 | +2,7 %, z 2,7, 17/20 mois | Faible mais stable |
 
 ### Pourquoi « fragile »
 
 - **Tests multiples.** Plus de 100 variantes ont été essayées. Un z de 3 isolé n'est pas concluant : corrigé du nombre d'essais, aucune stratégie ne passe seule. En revanche, trois familles indépendantes positives rejettent l'hypothèse « tout est du bruit ».
 - **Gros gains rares.** Sans le 1 % de paris les plus gagnants, quatre stratégies sur cinq deviennent négatives. Il faut plus de 1 000 paris pour juger.
 - **Choix faits après coup.** Le segment trot (en pratique : l'attelé), les seuils (1,30 est le meilleur z pour CG) et les pays ont été choisis en voyant les résultats.
-- **Le temps.** La 2e moitié est moins bonne que la 1re pour `sp_G` (+48 % puis +15 %).
+- **Le temps.** La 2e moitié est moins bonne que la 1re pour `sp_G`, en 2026 (+48 % puis +15 %) comme en 2024-25 (+31 % puis +12 %).
+- **Le TRJ des couplés a changé** : 0,763 en 2024-25, 0,794 en 2026. Il est mesuré sur les 90 derniers jours.
 
 ### Vérifié et sain
 
@@ -54,6 +57,10 @@ Pour les 12 combinaisons les plus jouées, le PMU publie la mise, donc le rappor
 - **Couplé gagnant.** Le profit vient surtout des combinaisons classées 9 à 12 dans le top 12 final : +38 %, contre +7 % pour les rangs 1 à 4. C'est justement le classement le moins sûr à T-4. La matrice complète du couplé (toutes les combinaisons, disponible depuis 2024) permettra de lever ce biais.
 - **Couplé placé.** Le PMU paie 1 + (TRJ × pool − S) / (3 × mise sur la combinaison), où S est la mise totale sur les 3 combinaisons gagnantes. Le rapport dépend donc du 3e cheval ; il est désormais moyenné sur ce 3e cheval. L'ancienne formule, qui partageait le pool en trois parts égales, surestimait l'espérance : 1,53 annoncée pour 1,09 réalisée.
 
+### Matrice complète du couplé gagnant
+
+Le PMU publie aussi les rapports probables de **toutes** les paires (depuis 2024). Le rapport probable final colle au dividende réel : écart médian -0,8 %. Sur 282 jours de 2026, la même règle (EV ≥ 1,30, rapport ≤ 100, mise de 5 € incluse) appliquée aux paires **hors** top 12 donne +20 % (19 560 paris, z 3,6, 9 mois positifs sur 10). Même la probabilité du seul marché gagnant (`p_cal`, sans modèle de forme) fait +13 % (z 2,2). Conclusion : le pool couplé est réellement moins efficace que le pool gagnant ; le gain ne s'explique pas par la sélection des 12 combinaisons publiées.
+
 ### Courses étrangères : la cote britannique bat le pool PMU
 
 Le SP (marché des bookmakers sur l'hippodrome) prévoit mieux que le pool PMU, qui est petit (≈ 8 000 € en gagnant) : 299 gagnants observés, 299 prévus par le SP, 207 prévus par le PMU.
@@ -69,7 +76,7 @@ Le pool PMU de ces courses se forme surtout dans les dernières minutes. La veil
 
 ### Placé au trot
 
-Le modèle de place (pool gagnant + pool placé + régularité) ne gagne qu'à l'attelé, avec +5 %. Au monté, en plat et en obstacle, il ne gagne rien. Le seuil choisi sur mars-juillet tient sur août-décembre (+5,6 %).
+Le modèle de place (pool gagnant + pool placé + régularité) ne gagne qu'à l'attelé, avec +5 %. Au monté, en plat et en obstacle, il ne gagne rien. Le seuil choisi sur mars-juillet tient sur août-décembre (+5,6 %). **Mais hors échantillon (2024-25), il ne fait plus que +0,6 % : segment choisi après coup, abandonné.**
 
 ## Mouvements de cotes (« drops »)
 
@@ -86,6 +93,20 @@ Pour les courses étrangères, le mouvement chez les bookmakers anglais compte a
 - **dérive ×1,5 ou plus** : -49 % au PMU. Ne jamais jouer au PMU un cheval qui dérive en Angleterre.
 - **au-delà du SP**, le mouvement anglais n'ajoute presque rien. Le filtre utile reste « cote PMU > juste prix britannique ».
 
+## Argent tardif : premières mesures réelles
+
+Relevés de la veille du 8 décembre 2026 : 5 à 6 courses françaises seulement, chiffres très provisoires.
+
+| Relevé | Part du pool gagnant final déjà jouée | Part du mouvement de cote déjà connue |
+|---|---|---|
+| T-30 | 9 % | — |
+| T-10 | 17 % | 0,16 |
+| T-4 | 23 % | 0,33 |
+| T-2 | 33 % | 0,49 |
+| T-1 | 41 % | 0,58 |
+
+D'après l'audit, l'avantage des couplés n'est plus que de +5 % (CG) et +1 % (CP) quand la moitié du mouvement est connue. Décider à T-4 est donc probablement trop tôt. Les signaux sont enregistrés à T-4, T-2 et T-1, et le bilan du paper les sépare (`stratégie @relevé`).
+
 ## Ce qui ne marche pas (testé)
 
 | Piste | Résultat |
@@ -99,6 +120,9 @@ Pour les courses étrangères, le mouvement chez les bookmakers anglais compte a
 | Cheval qui écrase le pool placé | -8 % (z -9). |
 | Kelly | Inapplicable : l'impact sur les petits pools mange l'avantage. Mise plate. |
 | Betfair | Bloqué depuis la France et les États-Unis ; pas de marché à cote fixe sur les courses françaises. |
+| Placé au trot (`placemod_P_trot`) | +4,7 % en 2026, +0,6 % hors échantillon : surajusté. |
+| Couplés étrangers évalués avec le SP (`sp_CG`) | Rien de significatif. |
+| Pools des points de vente (OFFLINE) comme référence | Gagnant ≈ 0 %, placé -11 %. |
 
 L'avantage fond avec la mise. Pour `placemod_P_trot` : +4,9 % à 5 €, +3,9 % à 20 €. Pour les couplés et `sp_*`, l'avantage s'effondre vers 50 à 100 €.
 
@@ -111,7 +135,6 @@ L'avantage fond avec la mise. Pour `placemod_P_trot` : +4,9 % à 5 €, +3,9 % �
 
 ## Prochaines étapes
 
-1. **Veille quotidienne.** La lancer chaque jour (workflow « Veille des courses ») : relevés T-30 à T-1 et paper trading réglé chaque matin. Elle mesure la part du mouvement final déjà connue à T-4 : c'est le chiffre qui décide de tout.
-2. **Hors échantillon 2024-2025.** Stratégies et seuils gelés, sur des données en cours de collecte. C'est le seul vrai test hors échantillon.
-3. **Matrice complète du couplé gagnant.** Toutes les combinaisons, avec les tendances : supprime le biais du top 12.
-4. **Pools des points de vente (OFFLINE).** Environ 6 fois plus gros et joués par une autre foule : à tester comme référence.
+1. **Veille quotidienne.** Lancer chaque jour le workflow « Veille des courses » : signaux à T-4, T-2 et T-1, réglés chaque matin. Après environ 4 semaines, garder le relevé le plus tardif qui reste rentable.
+2. **Matrice complète du couplé gagnant sur 2024-2025.** Collecter `matrice_cg` (≈ 2 h) pour tester `matrice_CG_1.30` hors échantillon.
+3. **Dérive des cotes.** Si l'avantage fond à T-1, modéliser la dérive T-1 → départ à partir des relevés et de la tendance publiée par le PMU.
