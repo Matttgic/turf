@@ -46,13 +46,21 @@ def rapport_backtest(wf: ResultatWF, bets: pd.DataFrame, mise: float) -> str:
     tot["courses"] = ll["courses"].sum()
     ll.loc[len(ll)] = {"mois": "TOTAL", **tot.to_dict()}
     params = pd.DataFrame(wf.params).T
+    principales = ["favori_P", "drz_P_1.10", "drz_P_fav", "modele_G_1.05", "placemod_P_1.10", "placemod_P_fav"]
     par_disc = (
-        bets[bets["strategie"].isin(["drz_P_1.10", "modele_G_1.15", "placemod_P_1.10", "favori_P"])]
+        bets[bets["strategie"].isin(principales)]
         .groupby(["strategie", "discipline"])
         .agg(paris=("gain", "size"), roi=("gain", "mean"))
         .reset_index()
     )
     par_disc["roi"] = par_disc["roi"].map(_pct)
+    sel = bets[bets["strategie"].isin(principales)].copy()
+    sel["tranche"] = pd.cut(
+        sel["cote"], [1, 3, 6, 11, 21, 1000], right=False, labels=["1-3", "3-6", "6-11", "11-21", "21+"]
+    )
+    par_cote = sel.pivot_table(index="tranche", columns="strategie", values="gain", aggfunc="mean", observed=False).map(_pct)
+    nb_cote = sel.pivot_table(index="tranche", columns="strategie", values="gain", aggfunc="size", observed=False)
+    par_cote = par_cote.astype(str) + " (" + nb_cote.fillna(0).astype(int).astype(str) + ")"
     coefs = wf.coefficients.round(4).to_frame("coef") if wf.coefficients is not None else pd.DataFrame()
     coefs_p = wf.coefficients_place.round(4).to_frame("coef") if wf.coefficients_place is not None else pd.DataFrame()
 
@@ -80,6 +88,9 @@ def rapport_backtest(wf: ResultatWF, bets: pd.DataFrame, mise: float) -> str:
         "## Paramètres appris par mois",
         "",
         _md(params, index=True),
+        "## ROI par tranche de cote finale (nombre de paris)",
+        "",
+        _md(par_cote, index=True),
         "## ROI par discipline (stratégies principales)",
         "",
         _md(par_disc),

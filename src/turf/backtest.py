@@ -15,7 +15,7 @@ import pandas as pd
 from . import features as ft
 from . import probas
 from .dataset import estimer_trj
-from .model import LogitBinaire, LogitConditionnel, log_vraisemblance
+from .model import L2_DEFAUT, LogitBinaire, LogitConditionnel, log_vraisemblance
 from .strategies import STRATEGIES, Strategie, esperances
 
 log = logging.getLogger("turf.backtest")
@@ -48,7 +48,7 @@ class ResultatWF:
     coefficients_place: pd.Series | None = None
 
 
-def walk_forward(df: pd.DataFrame, warmup: int = 3, mise: float = 0.0, l2: float = 1.0) -> ResultatWF:
+def walk_forward(df: pd.DataFrame, warmup: int = 3, mise: float = 0.0, l2: float = L2_DEFAUT) -> ResultatWF:
     df = preparer_variables(df, mise)
     months = sorted(df["mois"].unique())
     parts, ll_rows = [], []

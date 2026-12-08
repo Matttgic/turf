@@ -106,7 +106,7 @@ def cmd_backtest(a) -> None:
         df = df[df["discipline"].isin(a.discipline.split(","))]
     if a.france:
         df = df[df["pays"].eq("FRA")]
-    wf = walk_forward(df, warmup=a.warmup, mise=a.mise)
+    wf = walk_forward(df, warmup=a.warmup, mise=a.mise, l2=a.l2)
     bets = executer(wf.predictions, mise=a.mise)
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
@@ -174,6 +174,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--fin", type=_date, default=None)
     p.add_argument("--warmup", type=int, default=3, help="Mois d'apprentissage avant le premier mois testé")
     p.add_argument("--mise", type=float, default=0.0, help="Mise simulée (€) pour l'impact sur le pool")
+    p.add_argument("--l2", type=float, default=20.0, help="Pénalité L2 des modèles")
     p.add_argument("--discipline", default=None, help="ex. ATTELE,MONTE,PLAT,HAIES,STEEPLECHASE,CROSS")
     p.add_argument("--france", action="store_true", help="Courses courues en France uniquement")
     p.add_argument("--sortie", default=None, help="Fichier Markdown du rapport")

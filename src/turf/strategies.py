@@ -92,6 +92,13 @@ STRATEGIES: list[Strategie] = [
     ),
     Strategie("drz_P_1.10", "P", "Dr Z, EV placé ≥ 1,10.", _seuil("ev_p_cal", 1.10), "ev_p_cal"),
     Strategie("drz_P_1.20", "P", "Dr Z, EV placé ≥ 1,20.", _seuil("ev_p_cal", 1.20), "ev_p_cal"),
+    Strategie(
+        "drz_P_fav",
+        "P",
+        "Dr Z restreint aux favoris (recommandation de Ziemba) : EV placé ≥ 1,05 et cote ≤ 5.",
+        _seuil("ev_p_cal", 1.05, lambda d: d["cote"] <= 5),
+        "ev_p_cal",
+    ),
     Strategie("modele_G_1.05", "G", "Modèle (marché + forme), EV gagnant ≥ 1,05.", _seuil("ev_g_mod", 1.05), "ev_g_mod"),
     Strategie("modele_G_1.15", "G", "Modèle, EV gagnant ≥ 1,15.", _seuil("ev_g_mod", 1.15), "ev_g_mod"),
     Strategie("modele_G_1.30", "G", "Modèle, EV gagnant ≥ 1,30.", _seuil("ev_g_mod", 1.30), "ev_g_mod"),
@@ -111,6 +118,13 @@ STRATEGIES: list[Strategie] = [
     ),
     Strategie("placemod_P_1.10", "P", "Modèle de place, EV placé ≥ 1,10.", _seuil("ev_p_pm", 1.10), "ev_p_pm"),
     Strategie("placemod_P_1.20", "P", "Modèle de place, EV placé ≥ 1,20.", _seuil("ev_p_pm", 1.20), "ev_p_pm"),
+    Strategie(
+        "placemod_P_fav",
+        "P",
+        "Modèle de place restreint aux chevaux de cote ≤ 6 : EV placé ≥ 1,05.",
+        _seuil("ev_p_pm", 1.05, lambda d: d["cote"] <= 6),
+        "ev_p_pm",
+    ),
     Strategie(
         "matin_G_1.15",
         "G",

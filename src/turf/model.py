@@ -13,6 +13,9 @@ import numpy as np
 import pandas as pd
 
 
+L2_DEFAUT = 20.0  # pénalité sur variables standardisées : limite le surapprentissage
+
+
 def _segments(codes: np.ndarray) -> np.ndarray:
     """Indices de début de chaque course (lignes triées par course)."""
     return np.flatnonzero(np.r_[True, codes[1:] != codes[:-1]])
@@ -28,7 +31,7 @@ def _softmax_par_course(u: np.ndarray, starts: np.ndarray, sizes: np.ndarray) ->
 @dataclass
 class LogitConditionnel:
     features: list[str]
-    l2: float = 1.0
+    l2: float = L2_DEFAUT
     beta: np.ndarray | None = None
     mu: np.ndarray | None = None
     sd: np.ndarray | None = None
@@ -106,7 +109,7 @@ class LogitBinaire:
     """Régression logistique (Newton + L2) : probabilité d'être placé."""
 
     features: list[str]
-    l2: float = 1.0
+    l2: float = L2_DEFAUT
     beta: np.ndarray | None = None
     mu: np.ndarray | None = None
     sd: np.ndarray | None = None
