@@ -18,6 +18,8 @@ case "${1:-}" in
       git -C "$DIR" switch --orphan "$BR"
       printf '# Données turf\n\nCollecte PMU publiée par les workflows (ne pas éditer à la main).\n' > "$DIR/README.md"
     fi
+    # Ancien projet Vercel encore relié au dépôt : aucun déploiement des données.
+    [ -f "$DIR/vercel.json" ] || printf '{\n  "git": { "deploymentEnabled": false }\n}\n' > "$DIR/vercel.json"
     ;;
   publier)
     msg=${2:-"Mise à jour des données"}
