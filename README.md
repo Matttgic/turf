@@ -24,7 +24,7 @@ Conséquences :
 
 ## Ce que fait le dépôt
 
-1. **Collecte** (API publique PMU, pools pmu.fr) : programme, partants (driver/jockey, entraîneur, musique, gains, ferrure…), cote du matin et cote finale, **mises par cheval des pools gagnant et placé**, **12 combinaisons les plus jouées des couplés**, rapports définitifs. Historique disponible depuis au moins 2019. Sources de comparaison : cotes ZEturf, SP britanniques (`python -m turf externes`).
+1. **Collecte** (API publique PMU, pools pmu.fr) : programme, partants (driver/jockey, entraîneur, musique, gains, ferrure…), cote de référence (≈ T-30) et cote finale, **mises par cheval des pools gagnant et placé**, **12 combinaisons les plus jouées des couplés**, rapports définitifs. Historique disponible depuis au moins 2019. Sources de comparaison : cotes ZEturf, SP britanniques (`python -m turf externes`).
 2. **Probabilités** : marché (part du pool gagnant), marché calibré (biais favori-outsider), Harville escompté pour les places, modèle de forme façon Benter (logit conditionnel), modèle de place combinant les deux pools.
 3. **Backtest walk-forward** : chaque mois est prédit avec des paramètres appris uniquement sur les mois précédents ; règlement aux rapports réels, avec impact de la mise.
 4. **Live** : relevés à T-30, T-10, T-4, T-2 min, signaux à T-4 (T-2 pour les courses étrangères ; simples, couplés, cote britannique en direct pour les courses étrangères), paper trading, règlement le lendemain, alertes Telegram.

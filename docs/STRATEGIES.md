@@ -30,8 +30,8 @@ Si la foule avait toujours raison, chaque pari perdrait le prélèvement (≈ -1
 | `placemod_P_trot` | P | `placemod_P_fav` limité au trot (attelé, monté), où le pool placé juge mal le risque de faute. |
 | `sp_G_1.10`, `sp_P_1.05` | G / P | Courses étrangères : probabilités tirées de la cote britannique (SP, Sporting Life ; cote en direct à T-4 en live), comparées aux pools PMU gagnant et placé. **Optimiste** en backtest (SP final). |
 | `couple_CG_1.30`, `couple_CP_1.30` | couplé gagnant / placé | 12 combinaisons les plus jouées : probabilité de la paire (modèle gagnant, Harville escompté) × rapport attendu (TRJ × pool / parts / mise sur la combinaison) ≥ 1,30. |
-| `matin_G_1.15` | G | Modèle n'utilisant que la cote du matin (information connue tôt). |
-| `steam_G` | G | Cote finale ≤ 2/3 de la cote du matin. **Optimiste** en backtest (le mouvement complet n'est connu qu'au départ) ; honnête en live (cote à T-4). |
+| `matin_G_1.15` | G | Modèle n'utilisant que la cote de référence (≈ T-30 min). |
+| `steam_G` | G | Cote finale ≤ 2/3 de la cote de référence (≈ T-30). **Optimiste** en backtest (le mouvement complet n'est connu qu'au départ) ; honnête en live (cote à T-4). |
 
 ## Lire les résultats
 

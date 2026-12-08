@@ -10,7 +10,7 @@ API publique `online.turfinfo.api.pmu.fr/rest/client/1/programme/…` (spéciali
 | Endpoint | Contenu |
 |---|---|
 | `JJMMAAAA` | programme : réunions, courses, heure, discipline, arrivée |
-| `JJMMAAAA/R1/C1/participants` | partants, musique, gains, driver, entraîneur, cote du matin (`dernierRapportReference`) et cote directe (`dernierRapportDirect`) |
+| `JJMMAAAA/R1/C1/participants` | partants, musique, gains, driver, entraîneur, cote de référence (`dernierRapportReference`, relevée ≈ 30 min avant le départ : ce n'est pas la cote du matin) et cote directe (`dernierRapportDirect`) |
 | `JJMMAAAA/R1/C1/combinaisons` | mises totales par cheval des pools e-Simple gagnant / e-Simple placé (12 plus grosses) |
 | `JJMMAAAA/R1/C1/rapports-definitifs` | dividendes payés pour 1 € |
 
@@ -18,7 +18,7 @@ API publique `online.turfinfo.api.pmu.fr/rest/client/1/programme/…` (spéciali
 
 **courses** : `course_id` (`2026-12-07_R1C1`), `date`, `reunion`, `course`, `pays`, `hippodrome`, `discipline` (ATTELE, MONTE, PLAT, HAIE, STEEPLECHASE, CROSS), `categorie`, `distance`, `montant_prix`, `depart` / `depart_ts`, `arrivee` (`4-16-12`), `incidents`, `quinte`, `offre_sg` / `offre_sp`, `nb_partants`, `pool_g` / `pool_p` (€), `nb_places_payees`, `resultats`.
 
-**partants** : identité (`num`, `nom`, `id_cheval`, `age`, `sexe`), entourage (`driver`, `entraineur`, `proprietaire`), équipement (`deferre`, `oeilleres`), conditions (`handicap_distance`, `handicap_poids`, `place_corde`), carrière (`musique`, `nb_courses`, `nb_victoires`, `nb_places`, `gains_*`), marché (`cote_ref` = matin, `cote` = finale, `mise_g` / `mise_p` en €), résultat (`arrivee`, `incident`, `temps`, `red_km`, `div_g` / `div_p` = rapport pour 1 €, 0 si perdant).
+**partants** : identité (`num`, `nom`, `id_cheval`, `age`, `sexe`), entourage (`driver`, `entraineur`, `proprietaire`), équipement (`deferre`, `oeilleres`), conditions (`handicap_distance`, `handicap_poids`, `place_corde`), carrière (`musique`, `nb_courses`, `nb_victoires`, `nb_places`, `gains_*`), marché (`cote_ref` = cote de référence ≈ T-30 min, `cote` = finale, `mise_g` / `mise_p` en €), résultat (`arrivee`, `incident`, `temps`, `red_km`, `div_g` / `div_p` = rapport pour 1 €, 0 si perdant).
 
 **cotes** (live) : un relevé par cheval à T-30, T-10 et T-4 min : `ts`, `minutes_avant`, `releve`, `cote`, `mise_g`, `mise_p`, `pool_g`, `pool_p`.
 
