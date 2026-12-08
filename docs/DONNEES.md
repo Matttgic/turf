@@ -31,6 +31,8 @@ API publique `online.turfinfo.api.pmu.fr/rest/client/1/programme/…` (spéciali
 | Table | Source | Contenu |
 |---|---|---|
 | **zeturf** | `www.zeturf.fr/fr/course-du-jour/AAAA-MM-JJ/R1C1-x/api/cotes` | Second pari mutuel (masse séparée du PMU) : `zt_ref` (matin), `zt_sg` (gagnant final), `zt_spmin`/`zt_spmax` (fourchette placé), `zt_zs`/`zt_zc` (paris maison). Courses françaises et une partie de l'étranger. |
+| **offline** | API PMU, `specialisation=OFFLINE` | Masse des points de vente (séparée, ≈ 6 fois la masse internet) : `cote_off` (cote finale), `pool_g_off`, `pool_p_off`. |
+| **matrice_cg** | API PMU, `…/rapports/E_COUPLE_GAGNANT` | Rapport probable final de **toutes** les paires du couplé gagnant (entier, plafonné à 999), `tendance`, `grosse_prise`, `total`. Disponible depuis 2024. |
 | **sl** | `www.sportinglife.com/racing/results/…` | Cotes de départ (SP) du marché britannique pour les courses étrangères offertes au PMU (Royaume-Uni, Irlande, États-Unis, Émirats, Hong Kong…) : `num`, `nom_sl`, `sp` (décimale), `sl_pos`. |
 
 Appariement : ZEturf par date/R/C (contrôlé par la corrélation des cotes), Sporting Life par hippodrome + heure de départ (±10 min) puis numéro de dossard (noms identiques à 100 % sur l'échantillon contrôlé).

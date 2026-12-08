@@ -34,9 +34,9 @@ jobs:
       - run: scripts/donnees.sh preparer
       - name: Collecte
         run: python -m turf collecte --date "${{ inputs.date || 'hier' }}"
-      - name: Sources de comparaison (ZEturf, Sporting Life)
+      - name: Sources de comparaison (ZEturf, Sporting Life, points de vente, matrice couplé)
         continue-on-error: true
-        run: python -m turf externes --sources zeturf,sl --fin "${{ inputs.date || 'hier' }}" --budget-min 15
+        run: python -m turf externes --sources zeturf,sl,masses --fin "${{ inputs.date || 'hier' }}" --budget-min 15
       - name: Bilan du paper trading
         run: python -m turf bilan > /dev/null
       - run: scripts/donnees.sh publier "Collecte ${{ inputs.date || 'de la veille' }}"

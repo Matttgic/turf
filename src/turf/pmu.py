@@ -106,3 +106,14 @@ class PmuClient:
         return self.get(
             f"{date_pmu(d)}/R{reunion}/C{course}/rapports-definitifs", {"specialisation": "INTERNET"}
         )
+
+    def participants_offline(self, d: date, reunion: int, course: int):
+        """Cotes des points de vente (masse « OFFLINE », séparée de la masse internet et ≈ 6 fois plus grosse)."""
+        return self.get(f"{date_pmu(d)}/R{reunion}/C{course}/participants", {"specialisation": "OFFLINE"})
+
+    def combinaisons_offline(self, d: date, reunion: int, course: int):
+        return self.get(f"{date_pmu(d)}/R{reunion}/C{course}/combinaisons", {"specialisation": "OFFLINE"})
+
+    def rapports_probables(self, d: date, reunion: int, course: int, pari: str = "E_COUPLE_GAGNANT"):
+        """Rapports probables de toutes les combinaisons d'un pari (ex. les 120 paires du couplé gagnant)."""
+        return self.get(f"{date_pmu(d)}/R{reunion}/C{course}/rapports/{pari}", {"specialisation": "INTERNET"})

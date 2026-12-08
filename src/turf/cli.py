@@ -55,7 +55,7 @@ def cmd_veille(a) -> None:
         sys.exit(3)  # plus de course aujourd'hui : la boucle du workflow s'arrête
 
 
-SOURCES = ("zeturf", "sl", "couples")
+SOURCES = ("zeturf", "sl", "couples", "masses")
 
 
 def _externe(source: str, store: Store, debut: date, fin: date, budget_s: float | None) -> int:
@@ -67,13 +67,17 @@ def _externe(source: str, store: Store, debut: date, fin: date, budget_s: float 
         from .sportinglife import SportingLife, rattrapage
 
         return rattrapage(SportingLife(), store, debut, fin, budget_s=budget_s)
+    if source == "masses":
+        from .masses import rattrapage
+
+        return rattrapage(PmuClient(), store, debut, fin, budget_s=budget_s)
     from .couples import rattrapage
 
     return rattrapage(PmuClient(), store, debut, fin, budget_s=budget_s)
 
 
 def cmd_externes(a) -> None:
-    """Sources de comparaison : cotes ZEturf, SP britanniques (Sporting Life), couplés PMU."""
+    """Sources de comparaison : cotes ZEturf, SP britanniques (Sporting Life), couplés PMU, masses points de vente + matrice couplé."""
     store = Store(a.data)
     budget = a.budget_min * 60 if a.budget_min else None
     for source in a.sources.split(","):
@@ -200,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_rattrapage)
 
     p = sub.add_parser("externes", help="Collecte ZEturf / Sporting Life / couplés pour des journées déjà collectées")
-    p.add_argument("--sources", default=",".join(SOURCES), help="zeturf,sl,couples")
+    p.add_argument("--sources", default=",".join(SOURCES), help="zeturf,sl,couples,masses")
     p.add_argument("--debut", type=_date, default=None, help="Défaut : = --fin")
     p.add_argument("--fin", type=_date, default=_date("hier"))
     p.add_argument("--budget-min", type=float, default=None)
