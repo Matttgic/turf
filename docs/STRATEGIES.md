@@ -61,12 +61,13 @@ Voir [RESULTATS.md](RESULTATS.md) pour les chiffres.
 | ZEturf (second pari mutuel) | Consensus PMU + ZEturf un peu plus précis, mais aucun pari rentable. Collecte conservée. |
 | Cotes britanniques (SP, via Sporting Life) sur les courses étrangères du PMU | Bien plus précises que le pool PMU → `sp_G_1.10`, `sp_P_1.05`. |
 | Couplés gagnant / placé (12 combinaisons publiées) | Pool couplé moins juste que le pool gagnant → `couple_CG_1.30`, `couple_CP_1.30`. |
-| Mouvements de cotes (PMU matin → départ, bookmakers anglais ouverture → SP) | Suivre une baisse perd (payé à la cote finale) ; éviter les chevaux qui dérivent. Voir RESULTATS.md. |
+| Couplés étrangers évalués avec le SP britannique (`sp_CG`, seuil 1,30 fixé d'avance) | Couplé gagnant -13 % (282 paris, z -0,5), couplé placé +33 % (122 paris, z 1,2) : rien de significatif, non retenu. |
+| Mouvements de cotes (PMU T-30 → départ, bookmakers anglais ouverture → SP) | Suivre une baisse perd (payé à la cote finale) ; éviter les chevaux qui dérivent. Voir RESULTATS.md. |
 | Betfair | Bloqué (géorestriction France et États-Unis). En France, le pari hippique en ligne est obligatoirement mutuel : aucun bookmaker à cote fixe. |
 
 ## Pistes suivantes
 
-- Couplés hors des 12 combinaisons publiées (mises inconnues) : estimer leur part du pool.
 - Trio, 2sur4, multi : même principe que les couplés, prélèvement plus élevé.
-- Utiliser les relevés T-30/T-10/T-4 pour modéliser la dérive de cote jusqu'au départ.
+- Utiliser les relevés T-30 à T-1 pour mesurer la part du mouvement connue à T-4 et refaire le backtest décidé à T-4 (critique n° 1 de l'audit).
+- Matrice complète du couplé gagnant (`matrice_cg`) et pools des points de vente (`offline`).
 - Performances détaillées (temps, écarts) via l'endpoint `performances-detaillees`.

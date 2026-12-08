@@ -1,6 +1,6 @@
 name: Veille des courses
 
-# Relevés à T-30, T-10 et T-4 min, signaux à T-4 (paper trading) et alertes Telegram.
+# Relevés à T-30, T-10, T-4, T-2 et T-1 min ; signaux à T-4 (T-2 pour les courses étrangères), paper trading et alertes Telegram.
 # Tranches de 60 min avec publication entre chaque, puis relance automatique
 # tant qu'il reste des courses. Les horaires de secours redémarrent une chaîne arrêtée.
 # Variable de dépôt VEILLE_AUTO=non pour tout arrêter.
