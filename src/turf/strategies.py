@@ -133,6 +133,20 @@ STRATEGIES: list[Strategie] = [
         "ev_p_pm",
     ),
     Strategie(
+        "sp_G_1.10",
+        "G",
+        "Courses étrangères : cote PMU ≥ 1,10 × juste prix déduit de la cote britannique (SP, Sporting Life).",
+        _seuil("ev_g_sp", 1.10),
+        "ev_g_sp",
+    ),
+    Strategie(
+        "sp_P_fav",
+        "P",
+        "Courses étrangères : probabilités de la cote britannique (Harville) contre le pool placé PMU, EV ≥ 1,05, cote ≤ 6.",
+        _seuil("ev_p_sp", 1.05, lambda d: d["cote"] <= 6),
+        "ev_p_sp",
+    ),
+    Strategie(
         "matin_G_1.15",
         "G",
         "Modèle n'utilisant que la cote de référence du matin ; EV estimée sur cette cote ≥ 1,15.",

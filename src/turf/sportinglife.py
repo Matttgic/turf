@@ -20,8 +20,7 @@ import threading
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import requests
@@ -31,7 +30,6 @@ from .store import Store
 log = logging.getLogger("turf.sportinglife")
 
 BASE = "https://www.sportinglife.com/racing/results"
-LONDRES = ZoneInfo("Europe/London")
 PAYS = ("GBR", "IRL", "USA", "HKG", "ARE", "AUS", "ZAF", "CAN")  # pays couverts par Sporting Life
 _NEXT = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
 
@@ -90,8 +88,9 @@ class SportingLife:
             time.sleep(2 * (i + 1))
         return None
 
-    def courses(self, d: date) -> list[dict]:
-        pp = self._get(f"{BASE}/{d.isoformat()}") or {}
+    def courses(self, d: date, live: bool = False) -> list[dict]:
+        url = f"https://www.sportinglife.com/racing/racecards/{d.isoformat()}" if live else f"{BASE}/{d.isoformat()}"
+        pp = self._get(url) or {}
         out = []
         for m in pp.get("meetings") or []:
             ms = m.get("meeting_summary") or {}
@@ -101,7 +100,7 @@ class SportingLife:
                 if not re.fullmatch(r"\d{1,2}:\d{2}", t):
                     continue
                 hh, mm = map(int, t.split(":"))
-                ts = datetime(d.year, d.month, d.day, hh, mm, tzinfo=LONDRES)
+                ts = datetime(d.year, d.month, d.day, hh, mm, tzinfo=timezone.utc)  # heures affichées en GMT toute l'année
                 out.append({"hippodrome": nom, "cle": norm(nom), "race_id": r["race_summary_reference"]["id"],
                             "ts": ts.timestamp(), "slug": re.sub(r"[^a-z0-9]+", "-", nom.lower()).strip("-")})
         return out
@@ -157,3 +156,48 @@ def rattrapage(client: SportingLife, store: Store, start: date, end: date, budge
             n += 1
         d -= timedelta(days=1)
     return n
+
+
+# --------------------------------------------------------------------------- valeur
+
+ALPHA_SP = 1.03  # biais favori-outsider résiduel du SP (mesuré sur 2026)
+
+
+def ajouter_sp(df: pd.DataFrame, sl: pd.DataFrame, trj_g: float, trj_p: float, mise: float = 0.0,
+               alpha: float = ALPHA_SP) -> pd.DataFrame:
+    """Ajoute sp, p_sp, ev_g_sp, ev_p_sp aux courses dont tous les partants ont un SP et dont les noms concordent."""
+    from . import probas
+    from .strategies import esperances
+
+    df = df.drop(columns=[c for c in ("sp", "nom_sl", "p_sp", "ev_g_sp", "ev_p_sp", "pp_sp") if c in df.columns])
+    if sl is None or sl.empty:
+        return df
+    m = df.merge(sl[["course_id", "num", "nom_sl", "sp"]], on=["course_id", "num"], how="left")
+    m["_ok"] = m["nom"].fillna("").map(norm) == m["nom_sl"].fillna("").map(norm)
+    g = m.groupby("course_id")
+    valides = g["_ok"].transform("mean").gt(0.8) & g["sp"].transform(lambda s: s.notna().all())
+    sub = m[valides].copy()
+    m = m.drop(columns="_ok")
+    if sub.empty:
+        return m
+    q = (1.0 / sub["sp"]) ** alpha
+    sub["p_sp"] = q / q.groupby(sub["course_id"]).transform("sum")
+    sub = esperances(sub.drop(columns="_ok"), "p_sp", "sp", trj_g, trj_p, mise)
+    for c in ("p_sp", "ev_g_sp", "ev_p_sp", "pp_sp"):
+        m.loc[sub.index, c] = sub[c]
+    return m
+
+
+def cotes_live(client: SportingLife, d: date, courses_sl: list[dict], course: dict) -> pd.DataFrame:
+    """Cotes britanniques en direct (carte de course) pour une course PMU, ou vide."""
+    pmu = pd.DataFrame([{"course_id": course["course_id"], "hippodrome": course.get("hippodrome", ""),
+                         "depart": course.get("depart")}])
+    paires = apparier(pmu, courses_sl)
+    if not paires:
+        return pd.DataFrame(columns=["course_id", "num", "nom_sl", "sp"])
+    _, c = paires[0]
+    pp = client._get(f"https://www.sportinglife.com/racing/racecards/{d.isoformat()}/{c['slug']}/racecard/{c['race_id']}/x") or {}
+    rows = [{"course_id": course["course_id"], "num": r.get("cloth_number"), "nom_sl": (r.get("horse") or {}).get("name"),
+             "sp": cote_decimale((r.get("betting") or {}).get("current_odds"))}
+            for r in (pp.get("race") or {}).get("rides") or [] if r.get("ride_status") == "RUNNER"]
+    return pd.DataFrame(rows, columns=["course_id", "num", "nom_sl", "sp"])

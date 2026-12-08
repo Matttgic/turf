@@ -20,7 +20,7 @@ import requests
 from . import couples
 from . import features as ft
 from . import normalize as nz
-from . import probas
+from . import probas, sportinglife
 from .backtest import bilan, ev_place_modele, preparer_variables, regler
 from .dataset import estimer_trj, preparer
 from .model import LogitBinaire, LogitConditionnel
@@ -105,6 +105,7 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
     if prep.empty or prep["pool_g"].isna().all():
         return pd.DataFrame()
     cpl = prep.attrs.get("couples")
+    sl = prep.attrs.get("sl")
     df = prep.sort_values(["course_id", "num"]).reset_index(drop=True)
     df["p_cal"] = probas.puissance(df["p_mkt"], df["course_id"], ctx.alpha)
     df = esperances(df, "p_mkt", "brut", probas.TRJ_GAGNANT, probas.TRJ_PLACE, mise)
@@ -127,6 +128,8 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
     df = esperances(df, "p_cal", "cal", ctx.trj_g, ctx.trj_p, mise)
     if "p_mod" in df.columns:
         df = esperances(df, "p_mod", "mod", ctx.trj_g, ctx.trj_p, mise)
+    if sl is not None and not sl.empty:
+        df = sportinglife.ajouter_sp(df, sl, ctx.trj_g, ctx.trj_p, mise)
     out = []
     for s in STRATS_LIVE:
         try:
@@ -147,6 +150,7 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
                     "cote_ref": row["cote_ref"],
                     "p_mkt": round(float(row["p_mkt"]), 4),
                     "p_mod": round(float(row["p_mod"]), 4) if "p_mod" in row and pd.notna(row["p_mod"]) else np.nan,
+                    "sp_vue": row["sp"] if "sp" in row and pd.notna(row["sp"]) else np.nan,
                     "ev": round(float(row[s.ev]), 4) if s.ev and pd.notna(row.get(s.ev)) else np.nan,
                     "mise_g_vue": row["mise_g_c"],
                     "mise_p_vue": row["mise_p_c"],
@@ -171,7 +175,7 @@ def alerter(sig: pd.DataFrame, course: dict) -> None:
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not token or not chat or sig.empty:
         return
-    voulues = set(filter(None, os.environ.get("TURF_ALERTES", ALERTES_DEFAUT).split(",")))
+    voulues = set(filter(None, (os.environ.get("TURF_ALERTES") or ALERTES_DEFAUT).split(",")))
     sig = sig[sig["strategie"].isin(voulues)]
     if sig.empty:
         return
@@ -216,6 +220,7 @@ def veiller(
     ctx = contexte(store, mise=mise)
     faits = _deja_faits(store, d)
     prog_t, courses = 0.0, []
+    slc, sl_jour, sl_t = sportinglife.SportingLife(), [], 0.0
     n_rel = n_sig = 0
     termine = False
     while time.monotonic() < fin:
@@ -243,6 +248,13 @@ def veiller(
                 faits.add((c["course_id"], label))
                 n_rel += 1
                 if label == DECISION:
+                    if c.get("pays") in sportinglife.PAYS:  # cote britannique en direct
+                        try:
+                            if time.monotonic() - sl_t > 1800 or not sl_jour:
+                                sl_jour, sl_t = slc.courses(d, live=True), time.monotonic()
+                            prep.attrs["sl"] = sportinglife.cotes_live(slc, d, sl_jour, c)
+                        except Exception as exc:
+                            log.warning("Sporting Life %s : %s", c["course_id"], exc)
                     sig = signaux_course(prep, ctx, mise)
                     if not sig.empty:
                         sig.insert(0, "ts", now_ms())

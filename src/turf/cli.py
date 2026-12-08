@@ -140,6 +140,12 @@ def cmd_backtest(a) -> None:
     if a.france:
         df = df[df["pays"].eq("FRA")]
     wf = walk_forward(df, warmup=a.warmup, mise=a.mise, l2=a.l2)
+    sl = store.read_range("sl", a.debut, a.fin)
+    if not sl.empty:  # courses étrangères : comparaison au SP britannique
+        from .dataset import estimer_trj
+        from .sportinglife import ajouter_sp
+
+        wf.predictions = ajouter_sp(wf.predictions, sl, *estimer_trj(df), mise=a.mise)
     bets = executer(wf.predictions, mise=a.mise)
     cpl = store.read_range("couples", a.debut, a.fin)
     if not cpl.empty:  # couplés : probabilités de paire du modèle contre les 12 combinaisons publiées
