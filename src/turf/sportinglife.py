@@ -8,7 +8,7 @@ Pages publiques (Next.js, données dans __NEXT_DATA__) :
 - /racing/results/AAAA-MM-JJ : réunions et courses du jour ;
 - /racing/results/AAAA-MM-JJ/<hippodrome>/<id>/x : partants, SP, arrivée.
 
-Table `sl` : course_id, num, nom_sl, sp (décimale), sl_pos.
+Table `sl` : course_id, num, nom_sl, sp (décimale), sp_ouv (cote d'ouverture), sp_hist (prix successifs, « | »), sl_pos.
 """
 
 from __future__ import annotations
@@ -112,9 +112,21 @@ class SportingLife:
             if r.get("ride_status") != "RUNNER":
                 continue
             out.append({"num": r.get("cloth_number"), "nom_sl": (r.get("horse") or {}).get("name"),
-                        "sp": cote_decimale((r.get("betting") or {}).get("current_odds")),
-                        "sl_pos": r.get("finish_position")})
+                        **_mouvements(r), "sl_pos": r.get("finish_position")})
         return out
+
+
+def _mouvements(r: dict) -> dict:
+    """SP, cote d'ouverture et historique des prix sur l'hippodrome (du plus ancien au SP)."""
+    b = r.get("betting") or {}
+    hist = [x for x in (cote_decimale(h) for h in b.get("historical_odds") or []) if x]
+    m = re.search(r"\bop ([0-9/]+|evs)", str(r.get("bet_movements") or ""), re.I)
+    ouv = cote_decimale(m.group(1)) if m else (hist[0] if hist else None)
+    return {"sp": cote_decimale(b.get("current_odds")), "sp_ouv": ouv,
+            "sp_hist": "|".join(f"{x:.3g}" for x in hist) or None}
+
+
+COLONNES = ["course_id", "num", "nom_sl", "sp", "sp_ouv", "sp_hist", "sl_pos"]
 
 
 def apparier(pmu: pd.DataFrame, sl: list[dict], tol_s: int = 600) -> list[tuple[str, dict]]:
@@ -141,7 +153,7 @@ def collecter_jour(client: SportingLife, store: Store, d: date, workers: int = 4
             res = ex.map(lambda pc: (pc[0], client.partants(d, pc[1]["slug"], pc[1]["race_id"])), paires)
             for cid, parts in res:
                 rows.extend({"course_id": cid, **p} for p in parts)
-    store.write("sl", d, pd.DataFrame(rows, columns=["course_id", "num", "nom_sl", "sp", "sl_pos"]))
+    store.write("sl", d, pd.DataFrame(rows, columns=COLONNES))
     return len(rows)
 
 
@@ -194,10 +206,9 @@ def cotes_live(client: SportingLife, d: date, courses_sl: list[dict], course: di
                          "depart": course.get("depart")}])
     paires = apparier(pmu, courses_sl)
     if not paires:
-        return pd.DataFrame(columns=["course_id", "num", "nom_sl", "sp"])
+        return pd.DataFrame(columns=COLONNES[:-1])
     _, c = paires[0]
     pp = client._get(f"https://www.sportinglife.com/racing/racecards/{d.isoformat()}/{c['slug']}/racecard/{c['race_id']}/x") or {}
     rows = [{"course_id": course["course_id"], "num": r.get("cloth_number"), "nom_sl": (r.get("horse") or {}).get("name"),
-             "sp": cote_decimale((r.get("betting") or {}).get("current_odds"))}
-            for r in (pp.get("race") or {}).get("rides") or [] if r.get("ride_status") == "RUNNER"]
-    return pd.DataFrame(rows, columns=["course_id", "num", "nom_sl", "sp"])
+             **_mouvements(r)} for r in (pp.get("race") or {}).get("rides") or [] if r.get("ride_status") == "RUNNER"]
+    return pd.DataFrame(rows, columns=COLONNES[:-1])
