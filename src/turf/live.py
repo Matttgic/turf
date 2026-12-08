@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from . import couples
 from . import features as ft
 from . import normalize as nz
 from . import probas
@@ -33,7 +34,7 @@ PARIS_TZ = ZoneInfo("Europe/Paris")
 RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0}
 DECISION = "T-4"
 STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]
-ALERTES_DEFAUT = "placemod_P_fav,drz_P_fav"
+ALERTES_DEFAUT = "placemod_P_trot,placemod_P_fav"
 
 
 def now_ms() -> int:
@@ -52,6 +53,7 @@ class Contexte:
     modele: LogitConditionnel | None
     modele_matin: LogitConditionnel | None
     modele_place: LogitBinaire | None = None
+    trj_couples: dict | None = None
 
 
 def aujourdhui() -> date:
@@ -72,15 +74,20 @@ def contexte(store: Store, jours: int = 400, mise: float = 5.0) -> Contexte:
     mod = LogitConditionnel(ft.FEATURES).fit(f)
     mod_m = LogitConditionnel(ft.FEATURES_MATIN).fit(f)
     mod_p = LogitBinaire(ft.FEATURES_PLACE).fit(f[f["k_places"] > 0])
+    cpl = store.read_range("couples", debut, aujourdhui() - timedelta(days=1))
+    trj_c = couples.estimer_trj(cpl) if not cpl.empty else dict(couples.TRJ_DEFAUT)
     log.info("Contexte : %d partants, α=%.3f, trj_g=%.3f, trj_p=%.3f", len(hist), alpha, trj_g, trj_p)
-    return Contexte(hist, alpha, trj_g, trj_p, mod, mod_m, mod_p)
+    return Contexte(hist, alpha, trj_g, trj_p, mod, mod_m, mod_p, trj_c)
 
 
 # --------------------------------------------------------------------------
 # Relevé + signaux pour une course
 # --------------------------------------------------------------------------
 def releve_course(client: PmuClient, d: date, course: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Renvoie (lignes cotes, lignes partants au format historique) à l'instant présent."""
+    """Renvoie (lignes cotes, lignes partants au format historique) à l'instant présent.
+
+    Les mises des couplés publiés sont jointes dans `prep.attrs["couples"]`.
+    """
     r, c = course["reunion"], course["course"]
     part = client.participants(d, r, c)
     combi = client.combinaisons(d, r, c)
@@ -90,12 +97,14 @@ def releve_course(client: PmuClient, d: date, course: dict) -> tuple[pd.DataFram
     crow = dict(course)
     crow.update(resume)
     prep = preparer(pd.DataFrame([crow]), pd.DataFrame(rows), resultats=False)
+    prep.attrs["couples"] = pd.DataFrame(couples.lignes(combi, None, course["course_id"]), columns=couples.COLONNES)
     return cotes, prep
 
 
 def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFrame:
     if prep.empty or prep["pool_g"].isna().all():
         return pd.DataFrame()
+    cpl = prep.attrs.get("couples")
     df = prep.sort_values(["course_id", "num"]).reset_index(drop=True)
     df["p_cal"] = probas.puissance(df["p_mkt"], df["course_id"], ctx.alpha)
     df = esperances(df, "p_mkt", "brut", probas.TRJ_GAGNANT, probas.TRJ_PLACE, mise)
@@ -145,6 +154,13 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
                     "pool_p_vue": row["pool_p"],
                 }
             )
+    if "p_mod" in df.columns and cpl is not None and not cpl.empty:
+        ev = couples.esperances(df, cpl, "p_mod", mise, ctx.trj_couples)
+        for nom, (pari, seuil) in couples.SEUILS.items():
+            for _, row in ev[(ev["pari"] == pari) & (ev["ev"] >= seuil)].iterrows():
+                out.append({"strategie": nom, "pari": pari, "course_id": row["course_id"], "num": -1,
+                            "nom": row["combi"], "cote_vue": round(float(row["rapport_estime"]), 2),
+                            "p_mod": round(float(row["proba"]), 4), "ev": round(float(row["ev"]), 4)})
     return pd.DataFrame(out)
 
 
@@ -163,8 +179,9 @@ def alerter(sig: pd.DataFrame, course: dict) -> None:
         f"🏇 R{course['reunion']}C{course['course']} {course.get('hippodrome', '')} — départ {str(course.get('depart', ''))[11:16]}"
     ]
     for _, s in sig.iterrows():
-        typ = "GAGNANT" if s["pari"] == "G" else "PLACÉ"
-        lignes.append(f"• {typ} n°{s['num']} {s['nom']} (cote {s['cote_vue']}) EV {s['ev']:.2f} [{s['strategie']}]")
+        typ = {"G": "GAGNANT", "P": "PLACÉ", "CG": "COUPLÉ GAGNANT", "CP": "COUPLÉ PLACÉ"}.get(s["pari"], s["pari"])
+        cheval = f"{s['nom']}" if s["pari"] in couples.PARTS else f"n°{s['num']} {s['nom']}"
+        lignes.append(f"• {typ} {cheval} (cote {s['cote_vue']}) EV {s['ev']:.2f} [{s['strategie']}]")
     try:
         requests.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -260,6 +277,9 @@ def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
         if sel.any():
             mise = float(m.loc[sel, "mise_ref"].iloc[0]) if "mise_ref" in m.columns else 0.0
             retour[sel] = regler(m[sel], pari, mise).to_numpy()
+    cpl_sel = m["pari"].isin(list(couples.PARTS))
+    if cpl_sel.any():
+        retour[cpl_sel] = _regler_couples(m[cpl_sel], courses, store.read("couples", d))
     m["cote_finale"] = m["cote"]
     m["retour"] = retour
     m["gain"] = m["retour"] - 1
@@ -267,6 +287,29 @@ def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
     out = m.drop(columns=["cote", "div_g", "div_p", "pool_g", "pool_p", "mise_g_c", "mise_p_c", "_somme_places"])
     store.write("paper", d, out)
     return out
+
+
+def _regler_couples(sig: pd.DataFrame, courses: pd.DataFrame, cpl: pd.DataFrame | None) -> np.ndarray:
+    """Retour pour 1 € d'un couplé joué (impact de la mise inclus) ; NaN si gagnant non publié."""
+    arr = courses.set_index("course_id")["arrivee"].to_dict()
+    pub = {} if cpl is None else {(r.course_id, r.pari, r.combi): r for r in cpl.itertuples(index=False)}
+    out = []
+    for r in sig.itertuples(index=False):
+        mise = float(getattr(r, "mise_ref", 0.0) or 0.0)
+        a = [int(x) for x in str(arr.get(r.course_id) or "").split("-") if x.strip().isdigit()]
+        paire = {int(x) for x in str(r.nom).split("-")}
+        if len(a) < 2:
+            out.append(np.nan)
+            continue
+        gagne = paire == set(a[:2]) if r.pari == "CG" else paire <= set(a[:3])
+        c = pub.get((r.course_id, r.pari, r.nom))
+        if not gagne:
+            out.append(0.0)
+        elif c is None or c.div <= 0:
+            out.append(np.nan)
+        else:
+            out.append(max(c.div * c.mise / (c.mise + mise) * (c.total + mise) / c.total, 1.05))
+    return np.array(out, dtype=float)
 
 
 def bilan_paper(store: Store) -> pd.DataFrame:

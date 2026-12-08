@@ -27,6 +27,7 @@ Si la foule avait toujours raison, chaque pari perdrait le prélèvement (≈ -1
 | `modele_G_x` | G | Logit conditionnel : log p_marché, part du pool placé, musique, carrière, driver/entraîneur (taux lissés, jours antérieurs seulement), ferrure, œillères, recul, poids, corde, repos, cote de la course précédente. |
 | `modele_P_1.10` | P | Modèle gagnant + Harville vs pool placé (sans l'information du pool placé). |
 | `placemod_P_x` | P | Régression logistique « être placé » : Harville brut, probabilité implicite du pool placé, régularité (fautes, top 3), discipline. EV = P(placé) × rapport moyen attendu si placé. |
+| `placemod_P_trot` | P | `placemod_P_fav` limité au trot (attelé, monté), où le pool placé juge mal le risque de faute. |
 | `matin_G_1.15` | G | Modèle n'utilisant que la cote du matin (information connue tôt). |
 | `steam_G` | G | Cote finale ≤ 2/3 de la cote du matin. **Optimiste** en backtest (le mouvement complet n'est connu qu'au départ) ; honnête en live (cote à T-4). |
 
@@ -44,9 +45,24 @@ Si la foule avait toujours raison, chaque pari perdrait le prélèvement (≈ -1
 3. Les laisser tourner en paper trading (veille) plusieurs semaines : comparer EV vue à T-4 et rapport payé (`BILAN_PAPER.md`, section dérive).
 4. Seulement ensuite, de petites mises réelles.
 
+## Pistes explorées (décembre 2026)
+
+Voir [RESULTATS.md](RESULTATS.md) pour les chiffres.
+
+| Piste | Verdict |
+|---|---|
+| Segments (trot / galop, France / étranger, taille du pool, nombre de partants) | Le modèle de place ne gagne qu'au **trot** → `placemod_P_trot`. |
+| Gradient boosting (LightGBM) au lieu de la régression logistique | Même précision, mêmes résultats : pas de gain, dépendance inutile. |
+| Vitesse (réduction kilométrique des 3 dernières courses, relative au champ) | Information déjà dans les cotes : apport nul. |
+| Kelly | Inutilisable tel quel : les pools sont trop petits, l'impact de la mise mange l'avantage. Mise plate de 5 à 10 €. |
+| « Bridge-jumpers » (un cheval écrase le pool placé) | Jouer ce cheval placé perd ≈ 8 % (z ≈ -9). À éviter ; jouer les autres : pas significatif. |
+| ZEturf (second pari mutuel) | Le consensus PMU + ZEturf est plus précis que le PMU seul. |
+| Cotes britanniques (SP, via Sporting Life) sur les courses étrangères du PMU | Bien plus précises que le pool PMU. |
+| Couplés gagnant / placé (12 combinaisons publiées) | Comparés aux probabilités de paire (Harville). |
+| Betfair | Bloqué (géorestriction France et États-Unis). |
+
 ## Pistes suivantes
 
-- Comparer le pool PMU au pool ZEturf (masses séparées) : un second « bookmaker » pour la même course.
+- Relevés live ZEturf et Sporting Life à T-4 pour transformer les comparaisons en signaux réels.
 - Utiliser les relevés T-30/T-10/T-4 pour modéliser la dérive de cote jusqu'au départ.
-- Couplé / 2sur4 / multi : mêmes pools publiés (`combinaisons`), prélèvement plus élevé mais biais potentiellement plus forts.
-- Performances détaillées (temps, écarts, réductions kilométriques) via l'endpoint `performances-detaillees`.
+- Performances détaillées (temps, écarts) via l'endpoint `performances-detaillees`.

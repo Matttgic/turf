@@ -1,6 +1,7 @@
 name: Rattrapage historique
 
-# Collecte l'historique PMU sur une période (les jours déjà présents sont sautés).
+# Collecte l'historique PMU sur une période (les jours déjà présents sont sautés),
+# puis les sources de comparaison (cotes ZEturf, SP britanniques, couplés).
 # Se relance tout seul tant qu'il reste des journées à collecter.
 on:
   workflow_dispatch:
@@ -28,6 +29,7 @@ jobs:
     env:
       TURF_DATA_DIR: donnees
       FIN: ${{ inputs.fin || 'hier' }}
+      TABLES: partants,zeturf,sl,couples
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,20 +38,24 @@ jobs:
           cache: pip
       - run: pip install -e .
       - run: scripts/donnees.sh preparer
-      - name: Collecte par tranches de 45 minutes
+      - name: État initial
+        run: echo "AVANT=$(python -m turf manquants --tables "$TABLES" --debut "${{ inputs.debut }}" --fin "$FIN")" >> "$GITHUB_ENV"
+      - name: Collecte par tranches
         run: |
           for tranche in 1 2 3 4 5 6; do
-            python -m turf rattrapage --debut "${{ inputs.debut }}" --fin "$FIN" --budget-min 45
+            python -m turf rattrapage --debut "${{ inputs.debut }}" --fin "$FIN" --budget-min 30
+            python -m turf externes --debut "${{ inputs.debut }}" --fin "$FIN" --budget-min 7 || true
             scripts/donnees.sh publier "Rattrapage ${{ inputs.debut }} → $FIN"
-            if [ "$(python -m turf manquants --debut "${{ inputs.debut }}" --fin "$FIN")" = "0" ]; then break; fi
+            if [ "$(python -m turf manquants --tables "$TABLES" --debut "${{ inputs.debut }}" --fin "$FIN")" = "0" ]; then break; fi
           done
-      - name: Relancer s'il reste des journées
+      - name: Relancer s'il reste des journées (et si la tranche a progressé)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          reste=$(python -m turf manquants --debut "${{ inputs.debut }}" --fin "$FIN")
-          echo "Journées restantes : $reste"
-          if [ "$reste" != "0" ]; then
+          reste=$(python -m turf manquants --tables "$TABLES" --debut "${{ inputs.debut }}" --fin "$FIN")
+          echo "Journées restantes : $reste (au départ : $AVANT)"
+          # une source externe bloquée ne doit pas relancer le workflow indéfiniment
+          if [ "$reste" != "0" ] && [ "$reste" -lt "$AVANT" ]; then
             gh workflow run rattrapage.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" \
               -f debut="${{ inputs.debut }}" -f fin="${{ inputs.fin }}"
           fi

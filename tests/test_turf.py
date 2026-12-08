@@ -203,3 +203,40 @@ def test_store_aller_retour_deterministe(tmp_path):
     s.append("courses", D, df)
     assert len(s.read("courses", D)) == 4
     assert s.days("courses") == [D]
+
+
+def test_sources_externes():
+    from turf import couples, sportinglife as sl, zeturf
+
+    js = {"referenceDateTime": "x", "1": {"odds": {"reference": 5.2, "SG": 4.8, "SPMin": 1.6, "SPMax": 2.1}},
+          "2": {"odds": {"reference": 0, "SG": None}}}
+    z = zeturf.lignes(js, "2026-04-20_R3C8")
+    assert [r["num"] for r in z] == [1, 2] and z[0]["zt_sg"] == 4.8 and z[1]["zt_sg"] is None
+
+    combi = {"combinaisons": [{"pariType": "E_COUPLE_GAGNANT", "totalEnjeu": 244120,
+                               "listeCombinaisons": [{"combinaison": [16, 4], "totalEnjeu": 35420}]}]}
+    rapports = [{"typePari": "E_COUPLE_GAGNANT", "rapports": [{"combinaison": "4-16", "dividendePourUnEuro": 1770}]}]
+    c = couples.lignes(combi, rapports, "x")
+    assert c == [{"course_id": "x", "pari": "CG", "combi": "4-16", "mise": 354.2, "total": 2441.2, "div": 17.7}]
+
+    assert sl.cote_decimale("7/4") == 2.75 and sl.cote_decimale("Evs") == 2.0 and sl.cote_decimale("11/10F") == 2.1
+    assert sl.norm("Kempton Park (AW)") == "KEMPTONPARK"
+    import pandas as pd
+
+    pmu = pd.DataFrame({"course_id": ["a"], "hippodrome": ["SANDOWN PARK"], "depart": ["2026-12-05T15:20+01:00"]})
+    cands = [{"cle": "SANDOWN", "ts": pd.Timestamp("2026-12-05T14:20Z").timestamp(), "race_id": 1, "slug": "sandown"}]
+    assert sl.apparier(pmu, cands)[0][1]["race_id"] == 1
+
+
+def test_regler_couples():
+    import pandas as pd
+    from turf.live import _regler_couples
+
+    sig = pd.DataFrame({"course_id": ["c"] * 3, "pari": ["CG", "CG", "CP"], "nom": ["4-16", "4-12", "12-16"],
+                        "mise_ref": [5.0] * 3})
+    courses = pd.DataFrame({"course_id": ["c"], "arrivee": ["16-4-12"]})
+    cpl = pd.DataFrame({"course_id": ["c", "c"], "pari": ["CG", "CP"], "combi": ["4-16", "12-16"],
+                        "mise": [100.0, 50.0], "total": [1000.0, 800.0], "div": [7.9, 4.5]})
+    r = _regler_couples(sig, courses, cpl)
+    assert abs(r[0] - 7.9 * 100 / 105 * 1005 / 1000) < 1e-9 and r[1] == 0.0
+    assert abs(r[2] - 4.5 * 50 / 55 * 805 / 800) < 1e-9

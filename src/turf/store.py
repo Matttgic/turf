@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-TABLES = ("courses", "partants", "cotes", "paper")
+TABLES = ("courses", "partants", "cotes", "paper", "zeturf", "couples", "sl")
 
 
 def racine_par_defaut() -> Path:

@@ -24,6 +24,19 @@ API publique `online.turfinfo.api.pmu.fr/rest/client/1/programme/…` (spéciali
 
 **paper** (live) : un signal par stratégie et par cheval à T-4 : cote et pools vus, probabilités, `ev`, puis après règlement `cote_finale`, `retour` (pour 1 €, impact de `mise_ref` inclus), `gain`.
 
+**couples** : 12 combinaisons les plus jouées des pools e-Couplé gagnant (`CG`) et e-Couplé placé (`CP`) : `course_id`, `pari`, `combi` (`4-16`), `mise` et `total` (€), `div` (€ pour 1 €, 0 si perdante). Collecté avec chaque journée (aucune requête en plus).
+
+## Sources de comparaison (`python -m turf externes`)
+
+| Table | Source | Contenu |
+|---|---|---|
+| **zeturf** | `www.zeturf.fr/fr/course-du-jour/AAAA-MM-JJ/R1C1-x/api/cotes` | Second pari mutuel (masse séparée du PMU) : `zt_ref` (matin), `zt_sg` (gagnant final), `zt_spmin`/`zt_spmax` (fourchette placé), `zt_zs`/`zt_zc` (paris maison). Courses françaises et une partie de l'étranger. |
+| **sl** | `www.sportinglife.com/racing/results/…` | Cotes de départ (SP) du marché britannique pour les courses étrangères offertes au PMU (Royaume-Uni, Irlande, États-Unis, Émirats, Hong Kong…) : `num`, `nom_sl`, `sp` (décimale), `sl_pos`. |
+
+Appariement : ZEturf par date/R/C (contrôlé par la corrélation des cotes), Sporting Life par hippodrome + heure de départ (±10 min) puis numéro de dossard (noms identiques à 100 % sur l'échantillon contrôlé).
+
+**Betfair** : les fichiers BSP gratuits (`promo.betfair.com`) sont bloqués hors des pays autorisés (France et États-Unis compris) : inutilisable ici.
+
 ## Règles PMU utilisées
 
 - Simple placé : 3 places payées à partir de 8 partants, 2 de 4 à 7, aucune en dessous.

@@ -126,6 +126,13 @@ STRATEGIES: list[Strategie] = [
         "ev_p_pm",
     ),
     Strategie(
+        "placemod_P_trot",
+        "P",
+        "placemod_P_fav limité au trot (attelé, monté) : là où le pool placé juge mal le risque de faute.",
+        _seuil("ev_p_pm", 1.05, lambda d: (d["cote"] <= 6) & d["discipline"].isin(["ATTELE", "MONTE"])),
+        "ev_p_pm",
+    ),
+    Strategie(
         "matin_G_1.15",
         "G",
         "Modèle n'utilisant que la cote de référence du matin ; EV estimée sur cette cote ≥ 1,15.",

@@ -55,11 +55,44 @@ def cmd_veille(a) -> None:
         sys.exit(3)  # plus de course aujourd'hui : la boucle du workflow s'arrête
 
 
+SOURCES = ("zeturf", "sl", "couples")
+
+
+def _externe(source: str, store: Store, debut: date, fin: date, budget_s: float | None) -> int:
+    if source == "zeturf":
+        from .zeturf import ZeturfClient, rattrapage
+
+        return rattrapage(ZeturfClient(), store, debut, fin, budget_s=budget_s)
+    if source == "sl":
+        from .sportinglife import SportingLife, rattrapage
+
+        return rattrapage(SportingLife(), store, debut, fin, budget_s=budget_s)
+    from .couples import rattrapage
+
+    return rattrapage(PmuClient(), store, debut, fin, budget_s=budget_s)
+
+
+def cmd_externes(a) -> None:
+    """Sources de comparaison : cotes ZEturf, SP britanniques (Sporting Life), couplés PMU."""
+    store = Store(a.data)
+    budget = a.budget_min * 60 if a.budget_min else None
+    for source in a.sources.split(","):
+        try:
+            n = _externe(source, store, a.debut or a.fin, a.fin, budget)
+            print(f"{source} : {n} journées")
+        except Exception as exc:  # une source externe en panne ne bloque pas les autres
+            print(f"{source} : échec ({exc})", file=sys.stderr)
+
+
 def cmd_manquants(a) -> None:
     store = Store(a.data)
     d, n = a.debut, 0
     while d <= a.fin:
-        n += not store.exists("partants", d)
+        for table in a.tables.split(","):
+            if table == "partants":
+                n += not store.exists("partants", d)
+            else:  # sources externes : seulement les journées PMU déjà collectées
+                n += store.exists("courses", d) and not store.exists(table, d)
         d += timedelta(days=1)
     print(n)
 
@@ -108,6 +141,12 @@ def cmd_backtest(a) -> None:
         df = df[df["pays"].eq("FRA")]
     wf = walk_forward(df, warmup=a.warmup, mise=a.mise, l2=a.l2)
     bets = executer(wf.predictions, mise=a.mise)
+    cpl = store.read_range("couples", a.debut, a.fin)
+    if not cpl.empty:  # couplés : probabilités de paire du modèle contre les 12 combinaisons publiées
+        from . import couples
+
+        ev = couples.esperances(wf.predictions, cpl, "p_mod", mise=a.mise, trj=couples.estimer_trj(cpl))
+        bets = pd.concat([bets, couples.paris(ev, wf.predictions)], ignore_index=True)
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
     print(bilan(bets).drop(columns=["ev_moyenne"]).to_string(index=False))
@@ -154,7 +193,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--budget-min", type=float, default=None, help="Arrêt propre après N minutes")
     p.set_defaults(func=cmd_rattrapage)
 
+    p = sub.add_parser("externes", help="Collecte ZEturf / Sporting Life / couplés pour des journées déjà collectées")
+    p.add_argument("--sources", default=",".join(SOURCES), help="zeturf,sl,couples")
+    p.add_argument("--debut", type=_date, default=None, help="Défaut : = --fin")
+    p.add_argument("--fin", type=_date, default=_date("hier"))
+    p.add_argument("--budget-min", type=float, default=None)
+    p.set_defaults(func=cmd_externes)
+
     p = sub.add_parser("manquants", help="Nombre de journées non collectées sur une période")
+    p.add_argument("--tables", default="partants", help="ex. partants,zeturf,sl,couples")
     p.add_argument("--debut", type=_date, required=True)
     p.add_argument("--fin", type=_date, default=_date("hier"))
     p.set_defaults(func=cmd_manquants)
