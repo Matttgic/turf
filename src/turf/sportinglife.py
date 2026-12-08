@@ -22,6 +22,7 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -200,6 +201,23 @@ def ajouter_sp(df: pd.DataFrame, sl: pd.DataFrame, trj_g: float, trj_p: float, m
     return m
 
 
+def prix_live(r: dict) -> tuple[float | None, str]:
+    """Prix du marché en direct d'un partant sur la carte de course.
+
+    Avant le départ, `current_odds` est la cote PRÉVISIONNELLE (presse du matin), pas le marché :
+    on prend la dernière cote de l'hippodrome (`historical_odds`, ordre chronologique),
+    sinon le prix Betfair Sportsbook (`bookmakerOdds`), sinon la prévision.
+    """
+    hist = [x for x in (cote_decimale(h) for h in (r.get("betting") or {}).get("historical_odds") or []) if x]
+    if hist:
+        return hist[-1], "hippodrome"
+    for bo in r.get("bookmakerOdds") or []:
+        v = bo.get("decimalOdds")
+        if isinstance(v, (int, float)) and v > 1:
+            return float(v), "bookmaker"
+    return cote_decimale((r.get("betting") or {}).get("current_odds")), "prevision"
+
+
 def cotes_live(client: SportingLife, d: date, courses_sl: list[dict], course: dict) -> pd.DataFrame:
     """Cotes britanniques en direct (carte de course) pour une course PMU, ou vide."""
     pmu = pd.DataFrame([{"course_id": course["course_id"], "hippodrome": course.get("hippodrome", ""),
@@ -209,6 +227,16 @@ def cotes_live(client: SportingLife, d: date, courses_sl: list[dict], course: di
         return pd.DataFrame(columns=COLONNES[:-1])
     _, c = paires[0]
     pp = client._get(f"https://www.sportinglife.com/racing/racecards/{d.isoformat()}/{c['slug']}/racecard/{c['race_id']}/x") or {}
-    rows = [{"course_id": course["course_id"], "num": r.get("cloth_number"), "nom_sl": (r.get("horse") or {}).get("name"),
-             **_mouvements(r)} for r in (pp.get("race") or {}).get("rides") or [] if r.get("ride_status") == "RUNNER"]
-    return pd.DataFrame(rows, columns=COLONNES[:-1])
+    rows = []
+    for r in (pp.get("race") or {}).get("rides") or []:
+        if r.get("ride_status") != "RUNNER":
+            continue
+        sp, src = prix_live(r)
+        rows.append({"course_id": course["course_id"], "num": r.get("cloth_number"),
+                     "nom_sl": (r.get("horse") or {}).get("name"), **_mouvements(r), "sp": sp, "source_sp": src})
+    df = pd.DataFrame(rows, columns=COLONNES[:-1] + ["source_sp"])
+    if not df.empty and df["source_sp"].eq("prevision").any():  # marché pas encore ouvert pour certains partants
+        log.warning("%s : cote prévisionnelle pour %d partants, course écartée", course["course_id"],
+                    int(df["source_sp"].eq("prevision").sum()))
+        df["sp"] = np.nan
+    return df

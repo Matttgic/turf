@@ -19,7 +19,7 @@ Seule la veille (relevés T-30, T-10, T-4, T-2, T-1, puis règlement) dira ce qu
 | `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 (formule PMU corrigée) | inconnue : la correction de formule est récente | Fragile |
 | `sp_G_1.10` (gagnant, étranger) | +32 % [+11 ; +55], z 2,7 | +10 à +18 % | Fragile, signal le plus plausible |
 | `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,8 | ≈ +8 % | Fragile |
-| `placemod_P_trot` (placé, trot) | +4,7 % [+1,4 ; +8,0], z 2,7 | +0 à +3 % | Fragile, marge mince |
+| `placemod_P_trot` (placé, trot) | +4,7 % [+1,3 ; +8,1], z 2,7 | +0 à +3 % | Fragile, marge mince |
 
 ### Pourquoi « fragile »
 

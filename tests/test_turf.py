@@ -249,3 +249,13 @@ def test_regler_couples():
     s_impl = 0.79 * 1000 / 20.0
     assert abs(r[0] - 20.0 * s_impl / (s_impl + 5) * 1005 / 1000) < 1e-9
     assert r[1] == 0.0 and r[2] == 1.0 and r[3] == 0.0
+
+
+def test_prix_live_ignore_la_prevision():
+    from turf.sportinglife import prix_live
+
+    r = {"betting": {"current_odds": "8/1", "historical_odds": ["11/4", "3/1", "10/3"]}}
+    assert prix_live(r) == (1 + 10 / 3, "hippodrome")
+    r = {"betting": {"current_odds": "16/1", "historical_odds": []}, "bookmakerOdds": [{"decimalOdds": 7.5}]}
+    assert prix_live(r) == (7.5, "bookmaker")
+    assert prix_live({"betting": {"current_odds": "5/4"}}) == (2.25, "prevision")
