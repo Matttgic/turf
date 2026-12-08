@@ -2,7 +2,7 @@
 
 Données : 372 jours PMU (1er déc. 2025 → 7 déc. 2026), ≈ 20 900 courses, 239 000 partants ; couplés sur 190 jours ; ZEturf sur un an ; SP britanniques pour 1 575 courses étrangères.
 Backtest walk-forward : 10 mois testés (mars → décembre 2026), modèles réappris chaque mois sur le passé seul.
-Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasard : aucun écart), impact d'une mise de 5 € inclus. Rapport complet : [BACKTEST_2026-12.md](BACKTEST_2026-12.md).
+Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasard : aucun écart), impact d'une mise de 5 € inclus. Nombre de places payées d'après les partants déclarés (accord 99,7 % avec les rapports). Rapport complet : [BACKTEST_2026-12.md](BACKTEST_2026-12.md).
 
 ## En bref
 
@@ -16,10 +16,10 @@ Seule la veille (relevés T-30, T-10, T-4, T-2, T-1, puis règlement) dira ce qu
 | Stratégie (mise 5 €) | Backtest, pools finaux [IC 95 % par journée] | Estimation réaliste | Verdict |
 |---|---|---|---|
 | `couple_CG_1.30` (couplé gagnant) | +21 % [+9 ; +34], z 3,2 | +5 à +16 % si 50 à 70 % du mouvement est connu à T-4 | Fragile |
-| `couple_CP_1.30` (couplé placé) | +18 %, z 3,7 (formule PMU corrigée) | inconnue : la correction de formule est récente | Fragile |
+| `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 (formule PMU corrigée) | inconnue : la correction de formule est récente | Fragile |
 | `sp_G_1.10` (gagnant, étranger) | +32 % [+11 ; +55], z 2,7 | +10 à +18 % | Fragile, signal le plus plausible |
-| `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,9 | ≈ +8 % | Fragile |
-| `placemod_P_trot` (placé, trot) | +4,9 % [+1,6 ; +8,1], z 2,9 | +0 à +3 % | Fragile, marge mince |
+| `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,8 | ≈ +8 % | Fragile |
+| `placemod_P_trot` (placé, trot) | +4,7 % [+1,4 ; +8,0], z 2,7 | +0 à +3 % | Fragile, marge mince |
 
 ### Pourquoi « fragile »
 
@@ -39,12 +39,13 @@ Seule la veille (relevés T-30, T-10, T-4, T-2, T-1, puis règlement) dira ce qu
 
 | Stratégie | Pari | Paris | Paris/jour | ROI | z | Mois positifs | 1re / 2e moitié |
 |---|---|---|---|---|---|---|---|
-| `couple_CG_1.30` | couplé gagnant | 5 681 | 30 | +21 % | 3,2 | 6/7 | +24 % / +19 % |
-| `couple_CP_1.30` | couplé placé | 3 150 | 17 | +18 % | 3,7 | 6/7 | +12 % / +24 % |
+| `couple_CG_1.30` | couplé gagnant | 5 895 | 31 | +21 % | 3,2 | 6/7 | +20 % / +22 % |
+| `couple_CP_1.30` | couplé placé | 3 392 | 18 | +17 % | 3,6 | 6/7 | +11 % / +22 % |
 | `sp_G_1.10` | gagnant (étranger) | 2 150 | 16 | +32 % | 2,7 | 8/10 | +48 % / +15 % |
-| `sp_P_1.05` | placé (étranger) | 2 893 | 22 | +15 % | 2,9 | 8/10 | +18 % / +12 % |
-| `placemod_P_trot` | placé (trot) | 3 719 | 13 | +4,9 % | 2,9 | 9/10 | +4,4 % / +5,3 % |
-| `favori_P` (témoin) | placé | 14 987 | 53 | -7,0 % | -10,9 | 0/10 | |
+| `sp_P_1.05` | placé (étranger) | 2 781 | 21 | +15 % | 2,8 | 8/10 | +17 % / +12 % |
+| `placemod_P_trot` | placé (trot) | 3 523 | 13 | +4,7 % | 2,7 | 9/10 | +4,3 % / +5,1 % |
+| `placemod_P_fav` | placé (cote ≤ 6) | 4 738 | 17 | +3,8 % | 2,5 | 8/10 | +4,6 % / +3,1 % |
+| `favori_P` (témoin) | placé | 14 999 | 53 | -7,0 % | -10,9 | 0/10 | |
 
 ### Couplés
 
