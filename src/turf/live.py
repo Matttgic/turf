@@ -31,8 +31,9 @@ from .strategies import STRATEGIES, esperances
 log = logging.getLogger("turf.live")
 
 PARIS_TZ = ZoneInfo("Europe/Paris")
-RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0}
+RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0, "T-2": 2.0}
 DECISION = "T-4"
+DECISION_ETRANGER = "T-2"  # courses comparées au SP : le pool PMU se forme dans les dernières minutes
 STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]
 ALERTES_DEFAUT = "placemod_P_trot,placemod_P_fav"
 
@@ -256,7 +257,8 @@ def veiller(
                         store.append(nom_table, d, x.drop(columns=["div"], errors="ignore").assign(releve=label, ts=now_ms()))
                 faits.add((c["course_id"], label))
                 n_rel += 1
-                if label == DECISION:
+                etranger = c.get("pays") in sportinglife.PAYS
+                if label == (DECISION_ETRANGER if etranger else DECISION):
                     if c.get("pays") in sportinglife.PAYS:  # cote britannique en direct
                         try:
                             if time.monotonic() - sl_t > 1800 or not sl_jour:
