@@ -201,6 +201,20 @@ def esperances(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_mod", mise: 
     return pd.DataFrame(rows, columns=["course_id", "pari", "combi", "proba", "rapport_estime", "ev", "retour"])
 
 
+def esperances_glissantes(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_mod", mise: float = 0.0,
+                          jours: int = 90) -> pd.DataFrame:
+    """`esperances` mois par mois, avec le TRJ mesuré sur les `jours` précédents (il change d'une année à l'autre)."""
+    jour = pd.to_datetime(c["course_id"].str[:10])
+    mois = pd.to_datetime(pred["date"]).dt.to_period("M")
+    out = []
+    for m, g in pred.groupby(mois):
+        debut = m.start_time
+        passe = c[(jour < debut) & (jour >= debut - pd.Timedelta(days=jours))]
+        trj = estimer_trj(passe) if len(passe) else dict(TRJ_DEFAUT)
+        out.append(esperances(g, c, p_col, mise, trj))
+    return pd.concat(out, ignore_index=True) if out else esperances(pred.iloc[:0], c, p_col, mise)
+
+
 def paris(ev: pd.DataFrame, pred: pd.DataFrame) -> pd.DataFrame:
     """Paris des stratégies couplés, au format de backtest.executer."""
     info = pred.drop_duplicates("course_id").set_index("course_id")[["date", "mois", "discipline"]]

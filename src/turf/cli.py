@@ -155,7 +155,7 @@ def cmd_backtest(a) -> None:
     if not cpl.empty:  # couplés : probabilités de paire du modèle contre les 12 combinaisons publiées
         from . import couples
 
-        ev = couples.esperances(wf.predictions, cpl, "p_mod", mise=a.mise, trj=couples.estimer_trj(cpl))
+        ev = couples.esperances_glissantes(wf.predictions, cpl, "p_mod", mise=a.mise)
         bets = pd.concat([bets, couples.paris(ev, wf.predictions)], ignore_index=True)
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
