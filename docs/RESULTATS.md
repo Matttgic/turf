@@ -26,18 +26,41 @@ Les combinaisons retenues gagnent **7,2 %** du temps (couplé gagnant) alors que
 ### 2. Courses étrangères : la cote britannique bat le pool PMU
 
 Sur les courses britanniques, américaines, irlandaises et émiraties offertes au PMU, le SP (marché des bookmakers / pool américain, publié par Sporting Life) est bien plus précis que le pool PMU (vraisemblance -1,741 contre -1,786 par course). Les pools PMU y sont petits (≈ 8 000 € en gagnant) et joués par des parieurs peu informés : quand la cote PMU dépasse le juste prix du SP, le pari est rentable, au Royaume-Uni comme aux États-Unis.
-Seul doute : la dérive entre T-4 et le départ, des deux côtés. La veille relève maintenant la cote britannique en direct à T-4 : le paper trading tranchera.
+Le résultat ne dépend pas des informations de dernière minute côté anglais : avec la **cote d'ouverture** sur l'hippodrome (connue avant T-4) au lieu du SP final, le ROI reste ≈ +30 % en gagnant (z = 3,0, 11/13 mois) et +14 % en placé (z = 2,7, 12/13 mois). Doute restant : l'évolution du pool PMU entre T-4 et le départ. La veille relève la cote britannique en direct à T-4 : le paper trading tranchera.
 
 ### 3. Placé au trot
 
 Le modèle de place (pool gagnant + pool placé + régularité) ne gagne qu'au trot (attelé, monté) : le pool placé y sous-estime certains favoris réguliers. Au galop, rien.
+
+## Mouvements de cotes (« drops »)
+
+Au PMU, on est payé à la cote **finale** : impossible de « prendre le prix avant la baisse ». Suivre une baisse revient à jouer la cote déjà baissée.
+
+| Cote PMU, matin → départ | ROI gagnant | ROI placé |
+|---|---|---|
+| doublée ou plus (cheval délaissé) | -36 % | -29 % |
+| stable (+25 % / -20 %) | -13 à -19 % | -12 à -15 % |
+| baisse de plus de 50 % | -9 % | -7 % |
+
+Marché anglais (courses étrangères, ouverture → SP) :
+
+| Mouvement chez les bookmakers anglais | ROI PMU gagnant | ROI PMU placé |
+|---|---|---|
+| dérive ×1,5 ou plus | **-49 %** | -38 % |
+| raccourci de 20 à 50 % | -11 % | -6 % |
+| raccourci, et cote PMU au-dessus du juste prix SP | +20 à +30 % | +16 à +23 % |
+
+- Les baisses indiquent bien les chevaux en forme, mais elles sont déjà dans la cote finale.
+- Le PMU ne suit pas les dérives anglaises : ne jamais jouer au PMU un cheval qui dérive en Angleterre.
+- Le mouvement anglais n'ajoute presque rien au SP lui-même (et les chevaux qui raccourcissent sont même un peu trop raccourcis) : le filtre utile reste « cote PMU > juste prix britannique » (`sp_G_1.10`, `sp_P_1.05`).
+- Les relevés T-30 / T-10 / T-4 de la veille permettront de tester les baisses de dernière minute au PMU.
 
 ## Ce qui ne marche pas (testé)
 
 | Piste | Résultat |
 |---|---|
 | Simple gagnant sur le modèle de forme | ≈ 0 % : la foule du gagnant est déjà très efficace. |
-| Cote du matin, « steam » (argent tardif) | -16 %, -9 %. |
+| Cote du matin, suivre les baisses de cote (`steam_G`) | -16 %, -9 %. |
 | Dr Z naïf (placé sans l'information du pool placé) | -4 %. |
 | ZEturf (second pari mutuel) | Améliore un peu les probabilités (consensus PMU + ZEturf), mais aucun pari rentable ; jouer sur ZEturf quand il paie plus : -8 à -13 %. |
 | LightGBM au lieu de la régression logistique | Même précision (-0,4840 contre -0,4841), mêmes résultats. |

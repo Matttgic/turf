@@ -61,7 +61,8 @@ Voir [RESULTATS.md](RESULTATS.md) pour les chiffres.
 | ZEturf (second pari mutuel) | Consensus PMU + ZEturf un peu plus précis, mais aucun pari rentable. Collecte conservée. |
 | Cotes britanniques (SP, via Sporting Life) sur les courses étrangères du PMU | Bien plus précises que le pool PMU → `sp_G_1.10`, `sp_P_1.05`. |
 | Couplés gagnant / placé (12 combinaisons publiées) | Pool couplé moins juste que le pool gagnant → `couple_CG_1.30`, `couple_CP_1.30`. |
-| Betfair | Bloqué (géorestriction France et États-Unis). |
+| Mouvements de cotes (PMU matin → départ, bookmakers anglais ouverture → SP) | Suivre une baisse perd (payé à la cote finale) ; éviter les chevaux qui dérivent. Voir RESULTATS.md. |
+| Betfair | Bloqué (géorestriction France et États-Unis). En France, le pari hippique en ligne est obligatoirement mutuel : aucun bookmaker à cote fixe. |
 
 ## Pistes suivantes
 
