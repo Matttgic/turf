@@ -31,7 +31,7 @@ from .strategies import STRATEGIES, esperances
 log = logging.getLogger("turf.live")
 
 PARIS_TZ = ZoneInfo("Europe/Paris")
-RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0, "T-2": 2.0}
+RELEVES = {"T-30": 30.0, "T-10": 10.0, "T-4": 4.0, "T-2": 2.0, "T-1": 1.0}
 DECISION = "T-4"
 DECISION_ETRANGER = "T-2"  # courses comparées au SP : le pool PMU se forme dans les dernières minutes
 STRATS_LIVE = [s for s in STRATEGIES if not s.nom.startswith("tous_")]

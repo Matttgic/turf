@@ -56,7 +56,7 @@ class Strategie:
     description: str
     selection: Callable[[pd.DataFrame], pd.Series]
     ev: str | None = None  # colonne d'espérance estimée
-    optimiste: bool = False  # utilise une information connue seulement au départ
+    optimiste: bool = False  # décide sur les pools finaux (en réel, à T-4, l'avantage peut fondre)
 
 
 def _col(df: pd.DataFrame, c: str) -> pd.Series:
@@ -124,6 +124,7 @@ STRATEGIES: list[Strategie] = [
         "Modèle de place restreint aux chevaux de cote ≤ 6 : EV placé ≥ 1,05.",
         _seuil("ev_p_pm", 1.05, lambda d: d["cote"] <= 6),
         "ev_p_pm",
+        optimiste=True,
     ),
     Strategie(
         "placemod_P_trot",
@@ -131,6 +132,7 @@ STRATEGIES: list[Strategie] = [
         "placemod_P_fav limité au trot (attelé, monté) : là où le pool placé juge mal le risque de faute.",
         _seuil("ev_p_pm", 1.05, lambda d: (d["cote"] <= 6) & d["discipline"].isin(["ATTELE", "MONTE"])),
         "ev_p_pm",
+        optimiste=True,
     ),
     Strategie(
         "sp_G_1.10",

@@ -94,8 +94,10 @@ def rattrapage(client: PmuClient, store: Store, start: date, end: date, budget_s
 
 # --------------------------------------------------------------------------- valeur
 
-TRJ_DEFAUT = {"CG": 0.79, "CP": 0.855}  # mesurés (pools internet, 2026) ; k parts égales en couplé placé
+TRJ_DEFAUT = {"CG": 0.79, "CP": 0.776}  # mesurés (pools internet, 2026)
 PARTS = {"CG": 1, "CP": 3}
+# Couplé placé (règle PMU) : rapport = 1 + (TRJ × pool − S) / (3 × mise sur la combinaison),
+# S = mises des 3 combinaisons gagnantes. Le rapport dépend donc du 3e cheval.
 SEUILS = {"couple_CG_1.30": ("CG", 1.30), "couple_CP_1.30": ("CP", 1.30)}
 DESCRIPTIONS = {
     "couple_CG_1.30": "Couplé gagnant, 12 combinaisons publiées : P(paire) du modèle × rapport attendu ≥ 1,30.",
@@ -104,21 +106,53 @@ DESCRIPTIONS = {
 
 
 def estimer_trj(c: pd.DataFrame) -> dict[str, float]:
-    """TRJ effectif = rapport × mise sur la combinaison × parts / pool, sur les combinaisons gagnantes publiées."""
+    """TRJ effectif sur les combinaisons gagnantes publiées.
+
+    CG : rapport × mise / pool. CP : (3 s (rapport − 1) + S) / pool, sur les courses dont
+    les 3 combinaisons gagnantes sont publiées.
+    """
     out = dict(TRJ_DEFAUT)
     w = c[(c["div"] > 0) & (c["total"] > 0)]
-    for pari, k in PARTS.items():
-        x = w[w["pari"] == pari]
-        if len(x) >= 200:
-            out[pari] = float((x["div"] * x["mise"] / x["total"] * k).median())
+    x = w[w["pari"] == "CG"]
+    if len(x) >= 200:
+        out["CG"] = float((x["div"] * x["mise"] / x["total"]).median())
+    x = w[w["pari"] == "CP"]
+    x = x[x.groupby("course_id")["combi"].transform("size") == 3]
+    if len(x) >= 600:
+        S = x.groupby("course_id")["mise"].transform("sum")
+        out["CP"] = float(((3 * x["mise"] * (x["div"] - 1) + S) / x["total"]).median())
     return out
+
+
+def _mises_cp(cc: pd.DataFrame, idx: dict[int, int], q: np.ndarray) -> np.ndarray:
+    """Matrice des mises couplé placé : publiées, sinon reste du pool réparti ∝ q_i q_j."""
+    n = len(q)
+    s = np.zeros((n, n))
+    connu = np.zeros((n, n), dtype=bool)
+    total = 0.0
+    for r in cc.itertuples(index=False):
+        a, b = (int(x) for x in r.combi.split("-"))
+        if a in idx and b in idx:
+            i, j = idx[a], idx[b]
+            s[i, j] = s[j, i] = r.mise
+            connu[i, j] = connu[j, i] = True
+        total = r.total
+    poids = np.outer(q, q)
+    np.fill_diagonal(poids, 0.0)
+    poids[connu] = 0.0
+    reste = max(total - s[np.triu_indices(n, 1)].sum(), 0.0)
+    tot_p = poids[np.triu_indices(n, 1)].sum()
+    if tot_p > 0:
+        s += poids / tot_p * reste
+    return s
 
 
 def esperances(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_mod", mise: float = 0.0,
                trj: dict[str, float] | None = None) -> pd.DataFrame:
     """EV de chaque combinaison publiée : P(paire) (Harville escompté) × rapport attendu.
 
-    Rapport attendu = TRJ × (pool + mise) / parts / (mise sur la combinaison + mise).
+    CG : rapport attendu = TRJ × (pool + mise) / (mise sur la combinaison + mise).
+    CP : règle PMU, moyennée sur le 3e cheval (mises non publiées estimées).
     `retour` (si `div` connu) = rapport réel corrigé de l'impact de sa propre mise.
     """
     from . import probas
@@ -136,7 +170,11 @@ def esperances(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_mod", mise: 
             continue
         idx = {int(n): i for i, n in enumerate(g["num"])}
         p2 = probas.probas_ensembles(p, 2)
-        p3 = probas.probas_ensembles(p, 3).sum(axis=2) if int(g["k_places"].iloc[0]) == 3 else None
+        t3 = probas.probas_ensembles(p, 3) if int(g["k_places"].iloc[0]) == 3 else None
+        p3 = t3.sum(axis=2) if t3 is not None else None
+        if t3 is not None:
+            q = g["p_mkt"].fillna(0).to_numpy(float) if "p_mkt" in g else p
+            s_cp = _mises_cp(cc[cc["pari"] == "CP"], idx, q / q.sum() if q.sum() > 0 else p / p.sum())
         for r in cc.itertuples(index=False):
             a, b = (int(x) for x in r.combi.split("-"))
             if a not in idx or b not in idx or r.mise <= 0:
@@ -147,9 +185,17 @@ def esperances(pred: pd.DataFrame, c: pd.DataFrame, p_col: str = "p_mod", mise: 
                 pr = p3[idx[a], idx[b]]
             else:
                 continue
-            k = PARTS[r.pari]
-            rap = max(trj[r.pari] * (r.total + mise) / k / (r.mise + mise), 1.05)
-            ret = max(r.div * r.mise / (r.mise + mise) * (r.total + mise) / r.total, 1.05) if r.div > 0 else 0.0
+            if r.pari == "CG":
+                rap = max(trj["CG"] * (r.total + mise) / (r.mise + mise), 1.05)
+                ret = max(r.div * r.mise / (r.mise + mise) * (r.total + mise) / r.total, 1.05) if r.div > 0 else 0.0
+            else:  # rapport attendu sachant la paire placée : moyenne sur le 3e cheval
+                i, j = idx[a], idx[b]
+                w3 = t3[i, j]
+                S = s_cp[i, j] + mise + s_cp[i] + s_cp[j]  # S pour chaque 3e cheval possible
+                r3 = np.maximum(1 + (trj["CP"] * (r.total + mise) - S) / (3 * (s_cp[i, j] + mise)), 1.05)
+                rap = float((w3 * r3).sum() / w3.sum()) if w3.sum() > 0 else 1.05
+                ret = max(1 + (3 * r.mise * (r.div - 1) - (1 - trj["CP"]) * mise) / (3 * (r.mise + mise)), 1.05) \
+                    if r.div > 0 else 0.0
             rows.append({"course_id": cid, "pari": r.pari, "combi": r.combi, "proba": pr, "rapport_estime": rap,
                          "ev": pr * rap, "retour": ret})
     return pd.DataFrame(rows, columns=["course_id", "pari", "combi", "proba", "rapport_estime", "ev", "retour"])

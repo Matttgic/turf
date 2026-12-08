@@ -9,6 +9,7 @@ import pandas as pd
 
 from .backtest import ResultatWF, bilan, roi_par_cote
 from .couples import DESCRIPTIONS as DESCRIPTIONS_COUPLES
+from .couples import SEUILS as SEUILS_COUPLES
 from .strategies import PAR_NOM
 
 
@@ -37,7 +38,7 @@ def rapport_backtest(wf: ResultatWF, bets: pd.DataFrame, mise: float) -> str:
     pred = wf.predictions
     b = bilan(bets)
     b["description"] = b["strategie"].map(lambda n: PAR_NOM[n].description if n in PAR_NOM else "")
-    b["optimiste"] = b["strategie"].map(lambda n: "oui" if n in PAR_NOM and PAR_NOM[n].optimiste else "")
+    b["optimiste"] = b["strategie"].map(lambda n: "oui" if (n in PAR_NOM and PAR_NOM[n].optimiste) or n in SEUILS_COUPLES else "")
     vue = b[["strategie", "pari", "paris", "paris_par_jour", "reussite", "rapport_moyen", "profit", "roi", "ic95", "z",
              "roi_1re_moitie", "roi_2e_moitie", "mois_positifs", "drawdown_max", "ev_moyenne", "optimiste"]].copy()
     for c in ("roi", "ic95", "roi_1re_moitie", "roi_2e_moitie"):
