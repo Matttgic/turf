@@ -262,13 +262,16 @@ def veiller(
     while time.monotonic() < fin:
         if time.monotonic() - prog_t > 900 or not courses:
             try:
-                courses = [c for c in nz.courses_du_programme(client.programme(d) or {}, d) if c.get("offre_sg")]
-                prog_t = time.monotonic()
+                lus = [c for c in nz.courses_du_programme(client.programme(d) or {}, d) if c.get("offre_sg")]
+                if lus:
+                    courses, prog_t = lus, time.monotonic()
+                else:  # 204/404 passagers : un programme vide ne veut pas dire « plus de course »
+                    log.warning("Programme vide, nouvel essai")
             except Exception as exc:
                 log.warning("Programme : %s", exc)
-                if not courses:
-                    time.sleep(pause_s)
-                    continue
+            if not courses:
+                time.sleep(pause_s)
+                continue
         t = now_ms()
         a_venir = [c for c in courses if c.get("depart_ts") and c["depart_ts"] > t - 60_000 and not nz.course_terminee(c)]
         if not a_venir:

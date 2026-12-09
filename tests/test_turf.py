@@ -275,3 +275,15 @@ def test_esperances_matrice():
     # une gagnante hors top 12 (mise 0, ajoutée pour le règlement) n'est pas une combinaison publiée
     ex = pd.DataFrame({"course_id": ["c", "c"], "combi": ["1-3", "1-2"], "mise": [50.0, 0.0]})
     assert list(couples.esperances_matrice(pred, m, mise=0.0, trj=0.8, exclure=ex)["combi"]) == ["1-2"]
+
+
+def test_veiller_programme_vide_ne_termine_pas(tmp_path):
+    from turf import live
+    from turf.store import Store
+
+    class Client:
+        def programme(self, d):
+            return None  # réponse 204/404 passagère de l'API
+
+    res = live.veiller(Client(), Store(tmp_path), duree_min=0.005, pause_s=0.05)
+    assert res["termine"] is False and res["releves"] == 0

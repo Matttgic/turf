@@ -67,6 +67,8 @@ jobs:
           import datetime, os, time, zoneinfo
           if os.environ["ECHEC"] == "true":
               attente = 600
+          elif os.environ.get("FINI") == "oui" and datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Paris")).hour < 17:
+              attente = 600  # « journée finie » avant 17 h : sûrement un programme vide passager, on réessaie
           elif os.environ.get("FINI") == "oui":
               now = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Paris"))
               demain = (now + datetime.timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
