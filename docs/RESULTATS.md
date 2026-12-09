@@ -16,7 +16,7 @@ Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasa
 |---|---|---|---|
 | `couple_CG_1.30` (couplé gagnant) | +21 % [+9 ; +34], z 3,2 | **+15 %**, z 3,7, 16/20 mois | Solide sur pools finaux ; dépend de T-1 |
 | `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 | **+10 %**, z 3,2, 15/20 mois | Idem |
-| `matrice_CG_1.30` (CG hors top 12) | +20 %, z 3,6, 9/10 mois | non testé (matrice absente en 2024-25) | Prometteur ; paper seulement (≈ 70 paris/jour) |
+| `matrice_CG_1.30` (CG hors top 12) | +20 %, z 3,6, 9/10 mois | **+15 %**, z 3,1, 15/20 mois ; 2024 +31 %, 2025 +4 % | Tient, mais faiblit ; paper seulement (≈ 70 paris/jour) |
 | `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,8 | **+11 %**, z 2,4, 14/20 mois | Tient |
 | `sp_G_1.10` (gagnant, étranger) | +32 % [+11 ; +55], z 2,7 | **+21 %**, z 1,9, 12/20 mois | Plausible, très dispersé |
 | `placemod_P_trot` (placé, trot) | +4,7 % [+1,3 ; +8,1], z 2,7 | +0,6 %, z 0,5 | **Échoue** : surajusté |
@@ -28,7 +28,7 @@ Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasa
 - **Tests multiples.** Plus de 100 variantes ont été essayées. Un z de 3 isolé n'est pas concluant : corrigé du nombre d'essais, aucune stratégie ne passe seule. En revanche, trois familles indépendantes positives rejettent l'hypothèse « tout est du bruit ».
 - **Gros gains rares.** Sans le 1 % de paris les plus gagnants, quatre stratégies sur cinq deviennent négatives. Il faut plus de 1 000 paris pour juger.
 - **Choix faits après coup.** Le segment trot (en pratique : l'attelé), les seuils (1,30 est le meilleur z pour CG) et les pays ont été choisis en voyant les résultats.
-- **Le temps.** La 2e moitié est moins bonne que la 1re pour `sp_G`, en 2026 (+48 % puis +15 %) comme en 2024-25 (+31 % puis +12 %).
+- **Le temps.** La 2e moitié est moins bonne que la 1re pour `sp_G`, en 2026 (+48 % puis +15 %) comme en 2024-25 (+31 % puis +12 %). Les couplés baissent aussi au fil de 2025 (matrice : +31 % en 2024, +4 % en 2025).
 - **Le TRJ des couplés a changé** : 0,763 en 2024-25, 0,794 en 2026. Il est mesuré sur les 90 derniers jours.
 
 ### Vérifié et sain
@@ -54,12 +54,14 @@ Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasa
 
 Pour les 12 combinaisons les plus jouées, le PMU publie la mise, donc le rapport. On le compare à la probabilité de la paire tirée du modèle gagnant (Harville escompté, bien calibré).
 
-- **Couplé gagnant.** Le profit vient surtout des combinaisons classées 9 à 12 dans le top 12 final : +38 %, contre +7 % pour les rangs 1 à 4. C'est justement le classement le moins sûr à T-4. La matrice complète du couplé (toutes les combinaisons, disponible depuis 2024) permettra de lever ce biais.
+- **Couplé gagnant.** Le profit vient surtout des combinaisons classées 9 à 12 dans le top 12 final : +38 %, contre +7 % pour les rangs 1 à 4. C'est justement le classement le moins sûr à T-4. La matrice complète (ci-dessous) lève ce biais : les paires hors top 12 gagnent aussi.
 - **Couplé placé.** Le PMU paie 1 + (TRJ × pool − S) / (3 × mise sur la combinaison), où S est la mise totale sur les 3 combinaisons gagnantes. Le rapport dépend donc du 3e cheval ; il est désormais moyenné sur ce 3e cheval. L'ancienne formule, qui partageait le pool en trois parts égales, surestimait l'espérance : 1,53 annoncée pour 1,09 réalisée.
 
 ### Matrice complète du couplé gagnant
 
 Le PMU publie aussi les rapports probables de **toutes** les paires (depuis 2024). Le rapport probable final colle au dividende réel : écart médian -0,8 %. Sur 282 jours de 2026, la même règle (EV ≥ 1,30, rapport ≤ 100, mise de 5 € incluse) appliquée aux paires **hors** top 12 donne +20 % (19 560 paris, z 3,6, 9 mois positifs sur 10). Même la probabilité du seul marché gagnant (`p_cal`, sans modèle de forme) fait +13 % (z 2,2). Conclusion : le pool couplé est réellement moins efficace que le pool gagnant ; le gain ne s'explique pas par la sélection des 12 combinaisons publiées.
+
+**Hors échantillon 2024-2025** (règle gelée, TRJ de la période 0,763) : +15,5 % sur 26 070 paris, z 3,1, 15 mois positifs sur 20 ; bootstrap par jour IC 95 % [+5 % ; +27 %]. Mais l'avantage fond : +31 % en 2024, +4 % en 2025 (par trimestre : +23, +33, +36, -4, +6, +8, +5 %). La baisse est significative (z ≈ 2,6). Le couplé du top 12 baisse aussi, moins fort (+23 % au 2e semestre 2024, +9 % au 2e semestre 2025). Tout le gain vient des paires à EV entre 1,5 et 3 (+35 %) ; entre 1,30 et 1,5, c'est +1,6 %. Le seuil de 1,30 a été choisi sur 2026 : ne pas le changer après coup, mais le noter.
 
 ### Courses étrangères : la cote britannique bat le pool PMU
 
@@ -136,5 +138,5 @@ L'avantage fond avec la mise. Pour `placemod_P_trot` : +4,9 % à 5 €, +3,9 % �
 ## Prochaines étapes
 
 1. **Veille quotidienne.** Lancer chaque jour le workflow « Veille des courses » : signaux à T-4, T-2 et T-1, réglés chaque matin. Après environ 4 semaines, garder le relevé le plus tardif qui reste rentable.
-2. **Matrice complète du couplé gagnant sur 2024-2025.** Collecter `matrice_cg` (≈ 2 h) pour tester `matrice_CG_1.30` hors échantillon.
+2. **3e période hors échantillon : déc. 2025 → mai 2026.** Les couplés de cette période (jamais vus) sont en cours de collecte : ils diront si la baisse de 2025 continue.
 3. **Dérive des cotes.** Si l'avantage fond à T-1, modéliser la dérive T-1 → départ à partir des relevés et de la tendance publiée par le PMU.
