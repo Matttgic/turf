@@ -252,10 +252,12 @@ def esperances_matrice(pred: pd.DataFrame, m: pd.DataFrame, p_col: str = "p_mod"
     from . import probas
 
     deja = set() if exclure is None else set(zip(exclure["course_id"], exclure["combi"]))
+    m = m.assign(rapport=pd.to_numeric(m["rapport"], errors="coerce"))
+    par_course = {cid: mm for cid, mm in m.groupby("course_id", sort=False)}
     rows = []
     for cid, g in pred.groupby("course_id", sort=False):
-        mm = m[m["course_id"] == cid]
-        if mm.empty or len(g) < 4:
+        mm = par_course.get(cid)
+        if mm is None or len(g) < 4:
             continue
         p = g[p_col].fillna(0).to_numpy(float)
         if p.sum() <= 0:
@@ -264,8 +266,8 @@ def esperances_matrice(pred: pd.DataFrame, m: pd.DataFrame, p_col: str = "p_mod"
         p2 = probas.probas_ensembles(p, 2)
         for r in mm.itertuples(index=False):
             a, b = (int(x) for x in r.combi.split("-"))
-            rp = pd.to_numeric(r.rapport, errors="coerce")
-            if a not in idx or b not in idx or not rp or rp <= 1 or rp >= 999 or (cid, r.combi) in deja or r.total <= 0:
+            rp = r.rapport
+            if a not in idx or b not in idx or not rp > 1 or rp >= 999 or (cid, r.combi) in deja or r.total <= 0:
                 continue
             s = trj * r.total / rp
             rap = max(trj * (r.total + mise) / (s + mise), RAPPORT_MIN)
