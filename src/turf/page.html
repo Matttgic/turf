@@ -180,6 +180,14 @@ h1 { font-size: clamp(28px, 5.4vw, 52px); line-height: 1.06; letter-spacing: -0.
 .rels div.on { border-color: var(--line2); background: var(--card); }
 .rels b { display: block; font-size: 13px; font-weight: 600; }
 .rels span { color: var(--ink3); }
+.vars { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; }
+.vr { display: grid; grid-template-columns: 1fr 34px 58px 52px; gap: 8px; align-items: baseline; font-size: 12.5px; padding: 3px 0; }
+.vh { align-items: center; font-size: 11.5px; } .vh .vl { font-weight: 600; display: flex; align-items: center; gap: 6px; overflow: visible; }
+.vr .vn.r { text-align: right; }
+.vr .vl { color: var(--ink2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr .vn { color: var(--ink3); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.vr b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.vr .vg { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
 .foot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; }
 .dots { display: none; justify-content: center; gap: 6px; margin-top: 12px; }
 .dots button { width: 7px; height: 7px; border-radius: 99px; border: 0; padding: 0; background: var(--line2); cursor: pointer; transition: width .3s, background .3s; }
@@ -447,10 +455,14 @@ footer a { color: var(--ink2); }
       ex: "Cote vue 8,0, cote finale 6,5 : si le pari gagne, il rapporte 19 % de moins que prévu." },
     ev: { t: "Espérance (EV)", p: "Probabilité estimée × rapport. Au-dessus de 1, le pari gagne en moyenne ; chaque stratégie a son seuil (1,05 à 1,30).",
       ex: "Probabilité 25 %, cote 5 : espérance 1,25, soit 1,25 € récupéré en moyenne par euro misé." },
+    variantes: { t: "Variantes testées", p: "Les mêmes signaux, rejoués autrement. Mise fixe : 5 € par pari. Selon l'avantage : 5 € pour un avantage habituel, jusqu'à 15 € quand l'espérance est forte, 2 € quand elle est juste au seuil. Règle stricte : seulement les paris à forte espérance, donc moins de paris. Le règlement tient compte de l'effet de notre propre mise sur le rapport.",
+      ex: "Placé à l'étranger, espérance 1,38 : l'avantage (+38 %) est le double de l'habituel (+19 %), donc 10 € au lieu de 5 €. Sur l'historique, la règle stricte (espérance ≥ 1,25) fait passer ce pari de +20 % à +28 %, avec 2,5 fois moins de paris." },
     pool: { t: "Pool et TRJ", p: "Le pool est le total des mises d'une course pour un type de pari. Le PMU en reverse une part aux gagnants (le TRJ) et garde le reste.",
       ex: "TRJ ≈ 87 % en simple gagnant, ≈ 78 % en couplé : sur 100 € misés au couplé, 78 € sont partagés entre les gagnants." },
   };
   D.retenues.forEach(r => { INFO["s:" + r.nom] = { t: r.titre, p: r.explication, ex: r.exemple }; });
+
+  const VAR = { fixe: () => "Mise fixe 5 €", avantage: () => "Selon l'avantage", stricte: v => "Stricte, EV ≥ " + nf(2).format(v.seuil) };
 
   // --- popover
   const pop = document.getElementById("pop");
@@ -678,6 +690,21 @@ footer a { color: var(--ink2); }
         d.appendChild(el("span", null, rel + " · " + (x ? x.regles : 0) + " paris")); rels.appendChild(d);
       });
       card.appendChild(rels);
+      const vars = (s && s.variantes) || [];
+      if (vars.length) {
+        const vb = el("div", { class: "vars" });
+        const vh = el("div", { class: "vr vh" }); const vt = el("span", { class: "vl" }, "Variantes testées"); vt.appendChild(ib("variantes", "Que sont les variantes ?"));
+        vh.append(vt, el("span", { class: "vn" }, "paris"), el("span", { class: "vn r" }, "ROI"), el("span", { class: "vn r" }, "gain")); vb.appendChild(vh);
+        vars.forEach(v => {
+          const row = el("div", { class: "vr" });
+          const lab = el("span", { class: "vl" }, VAR[v.cle] ? VAR[v.cle](v) : v.cle); row.appendChild(lab);
+          row.appendChild(el("span", { class: "vn" }, ent(v.regles)));
+          row.appendChild(el("b", { class: v.regles ? cls(v.roi) : "muted" }, v.regles ? pct(v.roi) : "—"));
+          row.appendChild(el("span", { class: "vg " + cls(v.regles ? v.gain_eur : null) }, v.regles ? eur(v.gain_eur, 0) : ""));
+          vb.appendChild(row);
+        });
+        card.appendChild(vb);
+      }
       const f = el("div", { class: "foot tiny" }, "Attendu : " + r.attendu); f.appendChild(ib("attendu", "Que veut dire attendu ?"));
       f.appendChild(el("span", { class: "code" }, r.nom)); card.appendChild(f);
       box.appendChild(card); cards.push(card);

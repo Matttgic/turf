@@ -249,6 +249,8 @@ def test_regler_couples():
     s_impl = 0.79 * 1000 / 20.0
     assert abs(r[0] - 20.0 * s_impl / (s_impl + 5) * 1005 / 1000) < 1e-9
     assert r[1] == 0.0 and r[2] == 1.0 and r[3] == 0.0
+    r15 = _regler_couples(sig, courses, cpl, {("d", 5)}, mise_test=15.0)  # palier de mise testé
+    assert abs(r15[0] - 20.0 * s_impl / (s_impl + 15) * 1015 / 1000) < 1e-9 and r15[0] < r[0] and r15[2] == 1.0
 
 
 def test_prix_live_ignore_la_prevision():
@@ -312,3 +314,21 @@ def test_site(tmp_path):
     assert cp["regles"] == 2 and cp["gain_eur"] == 10.0 and cp["roi"] == 1.0
     assert d["courbes"]["couple_CP_1.30@T-2"] == [["2026-12-09", 10.0]]
     assert "</script>X" not in html  # nom de cheval échappé dans le JSON
+
+
+def test_mises_variantes():
+    import numpy as np
+    import pandas as pd
+    from turf import mises
+
+    assert mises.mise_avantage("sp_P_1.05", [1.05, 1.19, 1.38, 2.5]).tolist() == [2.0, 5.0, 10.0, 15.0]
+    r = pd.DataFrame({"ev": [1.30, 1.60], "retour": [0.0, 3.0],
+                      "retour_2": [0.0, 3.1], "retour_5": [0.0, 3.0], "retour_10": [0.0, 2.8], "retour_15": [0.0, 2.6]})
+    assert np.allclose(mises.retour_a(r, [5.0, 12.5]), [0.0, 2.7])
+    v = {x["cle"]: x for x in mises.variantes(r, "couple_CG_1.30")}
+    assert v["fixe"]["regles"] == 2 and v["fixe"]["gain_eur"] == 5.0  # −5 + 5 × (3 − 1)
+    m = mises.mise_avantage("couple_CG_1.30", [1.30, 1.60])
+    assert abs(v["avantage"]["gain_eur"] - (-m[0] + m[1] * (np.interp(m[1], mises.PALIERS, [3.1, 3.0, 2.8, 2.6]) - 1))) < 0.01
+    assert v["stricte"]["regles"] == 1 and v["stricte"]["seuil"] == 1.40 and v["stricte"]["roi"] == 2.0
+    # signaux réglés avant les paliers : retour à la mise de référence
+    assert np.allclose(mises.retour_a(r[["ev", "retour"]], 10.0), [0.0, 3.0])

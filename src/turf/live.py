@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from . import couples, masses
+from . import couples, masses, mises
 from . import features as ft
 from . import normalize as nz
 from . import probas, sportinglife
@@ -337,18 +337,28 @@ def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
     fin = preparer(courses, part, resultats=True)
     fin["_somme_places"] = fin["mise_p_c"].where(fin["div_p"] > 0, 0.0).groupby(fin["course_id"]).transform("sum")
     keep = ["course_id", "num", "cote", "div_g", "div_p", "pool_g", "pool_p", "mise_g_c", "mise_p_c", "_somme_places", "mois", "discipline"]
-    base = paper.drop(columns=[c for c in ("cote_finale", "retour", "gain", "regle", "mois", "discipline") if c in paper.columns])
+    paliers = [mises.colonne(k) for k in mises.PALIERS]
+    base = paper.drop(columns=[c for c in ("cote_finale", "retour", "gain", "regle", "mois", "discipline", *paliers) if c in paper.columns])
     m = base.merge(fin[keep], on=["course_id", "num"], how="left")
-    retour = pd.Series(np.nan, index=m.index)
-    for pari in ("G", "P"):
-        sel = m["pari"].eq(pari) & m["div_g"].notna()
-        if sel.any():
-            mise = float(m.loc[sel, "mise_ref"].iloc[0]) if "mise_ref" in m.columns else 0.0
-            retour[sel] = regler(m[sel], pari, mise).to_numpy()
     cpl_sel = m["pari"].isin(list(couples.PARTS))
-    if cpl_sel.any():
-        np_ = set(zip(part.loc[part["statut"].ne("PARTANT"), "course_id"], part.loc[part["statut"].ne("PARTANT"), "num"].astype(int)))
-        retour[cpl_sel] = _regler_couples(m[cpl_sel], courses, store.read("couples", d), np_)
+    np_ = set(zip(part.loc[part["statut"].ne("PARTANT"), "course_id"], part.loc[part["statut"].ne("PARTANT"), "num"].astype(int)))
+    cpl = store.read("couples", d) if cpl_sel.any() else None
+
+    def retours(mise: float | None) -> pd.Series:
+        """Retour pour 1 € ; mise None = mise de référence du signal (sinon : palier testé)."""
+        retour = pd.Series(np.nan, index=m.index)
+        for pari in ("G", "P"):
+            sel = m["pari"].eq(pari) & m["div_g"].notna()
+            if sel.any():
+                k = mise if mise is not None else (float(m.loc[sel, "mise_ref"].iloc[0]) if "mise_ref" in m.columns else 0.0)
+                retour[sel] = regler(m[sel], pari, k).to_numpy()
+        if cpl_sel.any():
+            retour[cpl_sel] = _regler_couples(m[cpl_sel], courses, cpl, np_, mise)
+        return retour
+
+    retour = retours(None)
+    for k, col in zip(mises.PALIERS, paliers):  # variantes de mise (impact inclus), voir turf.mises
+        m[col] = retours(k).round(4)
     m["cote_finale"] = m["cote"]
     m["retour"] = retour
     m["gain"] = m["retour"] - 1
@@ -379,7 +389,7 @@ def _dans_les(pos: list[set[int]], k: int) -> set[int]:
 
 
 def _regler_couples(sig: pd.DataFrame, courses: pd.DataFrame, cpl: pd.DataFrame | None,
-                    non_partants: set[tuple[str, int]] | None = None) -> np.ndarray:
+                    non_partants: set[tuple[str, int]] | None = None, mise_test: float | None = None) -> np.ndarray:
     """Retour pour 1 € d'un couplé joué (impact de la mise inclus), comme le backtest.
 
     Gagnant si le rapport définitif est > 0 (table `couples`, qui contient tous les combinés gagnants) ;
@@ -391,7 +401,7 @@ def _regler_couples(sig: pd.DataFrame, courses: pd.DataFrame, cpl: pd.DataFrame 
     np_ = non_partants or set()
     out = []
     for r in sig.itertuples(index=False):
-        mise = float(getattr(r, "mise_ref", 0.0) or 0.0)
+        mise = mise_test if mise_test is not None else float(getattr(r, "mise_ref", 0.0) or 0.0)
         paire = {int(x) for x in str(r.nom).split("-")}
         if any((r.course_id, n) in np_ for n in paire):
             out.append(1.0)

@@ -95,6 +95,32 @@ Le pool PMU de ces courses se forme surtout dans les dernières minutes. La veil
 
 Le modèle de place (pool gagnant + pool placé + régularité) ne gagne qu'à l'attelé, avec +5 %. Au monté, en plat et en obstacle, il ne gagne rien. Le seuil choisi sur mars-juillet tient sur août-décembre (+5,6 %). **Mais hors échantillon (2024-25), il ne fait plus que +0,6 % : segment choisi après coup, abandonné.**
 
+### Règles strictes et mises variables
+
+Testé sur déc. 2025 → mai 2026, hors échantillon, avec l'effet de notre propre mise sur le rapport. Résultats sur les mêmes paris (`src/turf/mises.py`).
+
+**Notre mise fait baisser le rapport.** ROI selon la mise par pari :
+
+| Stratégie | 2 € | 5 € | 10 € | 15 € | 30 € |
+|---|---|---|---|---|---|
+| Couplé gagnant | +8 % | +5 % | +1 % | -3 % | -11 % |
+| Couplé placé | +17 % | +15 % | +11 % | +9 % | +1 % |
+| Gagnant étranger (SP) | +48 % | +46 % | +43 % | +40 % | +32 % |
+| Placé étranger (SP) | +22 % | +20 % | +17 % | +14 % | +7 % |
+
+**Règle plus stricte (seuil d'espérance relevé), 5 € :** moins de paris, ROI plus haut, sauf pour le couplé placé. Même tendance en 2024-25.
+
+| Stratégie | Seuil actuel | Seuil strict |
+|---|---|---|
+| Placé étranger | EV ≥ 1,05 : +20 %, 18 paris/j | EV ≥ 1,25 : +28 %, 7 paris/j |
+| Gagnant étranger | EV ≥ 1,10 : +46 %, 15 paris/j | EV ≥ 1,25 : +66 %, 7 paris/j |
+| Couplé gagnant | EV ≥ 1,30 : +5 %, 23 paris/j | EV ≥ 1,40 : +14 %, 14 paris/j |
+| Couplé placé | EV ≥ 1,30 : +15 %, 14 paris/j | EV ≥ 1,50 : +16 %, 4 paris/j |
+
+**Mise selon l'avantage** (5 € pour l'avantage habituel, de 2 à 15 €) : placé étranger +20 % → +24 %, gagnant étranger +46 % → +58 %, couplé gagnant +5 % → +6 %, couplé placé +15 % → +13 %. Kelly ¼ plafonné fait de même, avec des pertes passagères plus fortes. Utile pour les courses étrangères seulement.
+
+Le paper trading règle chaque signal à 2, 5, 10 et 15 € et suit ces variantes sur la page de suivi.
+
 ## Mouvements de cotes (« drops »)
 
 Au PMU, on est payé à la cote **finale** : suivre une baisse, c'est jouer la cote déjà baissée.
@@ -135,7 +161,7 @@ D'après l'audit, l'avantage des couplés n'est plus que de +5 % (CG) et +1 % (C
 | LightGBM au lieu de la régression logistique | Même précision, mêmes résultats. |
 | Vitesse (réductions kilométriques) | Aucun apport. |
 | Cheval qui écrase le pool placé | -8 % (z -9). |
-| Kelly | Inapplicable : l'impact sur les petits pools mange l'avantage. Mise plate. |
+| Kelly plein | Inapplicable : l'impact sur les petits pools mange l'avantage. Kelly ¼ plafonné à 15 € : voir « Règles strictes et mises variables ». |
 | Betfair | Bloqué depuis la France et les États-Unis ; pas de marché à cote fixe sur les courses françaises. |
 | Placé au trot (`placemod_P_trot`) | +4,7 % en 2026, +0,6 % hors échantillon : surajusté. |
 | Couplés étrangers évalués avec le SP (`sp_CG`) | Rien de significatif. |
@@ -146,7 +172,7 @@ L'avantage fond avec la mise. Pour `placemod_P_trot` : +4,9 % à 5 €, +3,9 % �
 ## Plan d'exécution (si le paper trading confirme)
 
 - **Volume.** 20 à 25 paris par jour au maximum, à la main. Priorité : couplés placés en France, puis SP Royaume-Uni et Irlande, puis couplés gagnants. Ne pas automatiser les clics : c'est probablement contraire aux conditions d'utilisation du PMU.
-- **Mises.** Mise plate de 2 à 5 € ; bankroll de référence 1 500 €.
+- **Mises.** 2 à 5 € sur les couplés (au-delà de ≈ 12 €, notre mise annule l'avantage du couplé gagnant) ; selon l'avantage, de 2 à 15 €, sur les courses étrangères si le paper trading le confirme. Bankroll de référence 1 500 €.
 - **Arrêt.** Arrêter si le ROI est inférieur à -10 % après 1 000 paris.
 - **Gain réaliste.** Quelques centaines d'euros par an à ces mises, avec une forte variance.
 

@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import mises
 from .couples import DESCRIPTIONS as DESCRIPTIONS_COUPLES
 from .store import Store
 from .strategies import PAR_NOM
@@ -141,6 +142,7 @@ def donnees_page(store: Store) -> dict:
             "roi": _nombre(r["gain"].mean()) if n else None,
             "ic95": _nombre(1.96 * r["gain"].std(ddof=1) / math.sqrt(n)) if n > 1 else None,
             "gagnants": int((r["gain"] > 0).sum()),
+            "variantes": mises.variantes(r, nom) if nom in RETENUES else [],
         })
 
     for nom in RETENUES:
