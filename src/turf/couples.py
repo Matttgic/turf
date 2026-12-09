@@ -251,6 +251,8 @@ def esperances_matrice(pred: pd.DataFrame, m: pd.DataFrame, p_col: str = "p_mod"
     """
     from . import probas
 
+    if exclure is not None and "mise" in exclure.columns:
+        exclure = exclure[exclure["mise"] > 0]  # les gagnantes hors top 12 (mise 0, pour le règlement) ne sont pas publiées
     deja = set() if exclure is None else set(zip(exclure["course_id"], exclure["combi"]))
     m = m.assign(rapport=pd.to_numeric(m["rapport"], errors="coerce"))
     par_course = {cid: mm for cid, mm in m.groupby("course_id", sort=False)}

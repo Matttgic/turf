@@ -2,21 +2,22 @@
 
 Données : 372 jours PMU (1er déc. 2025 → 7 déc. 2026), ≈ 20 900 courses, 239 000 partants ; couplés sur 190 jours ; ZEturf sur un an ; SP britanniques pour 1 575 courses étrangères.
 Backtest walk-forward : 10 mois testés (mars → décembre 2026), modèles réappris chaque mois sur le passé seul.
-Hors échantillon : 2024-01 → 2025-11 (31 000 courses, 344 000 partants, couplés et SP inclus), stratégies et seuils gelés sur 2026.
+Hors échantillon : 2024-01 → 2025-11 (31 000 courses, 344 000 partants, couplés et SP inclus), stratégies et seuils gelés sur 2026. 3e période pour les couplés : déc. 2025 → mai 2026 (9 260 courses ; couplés jamais vus).
 Règlement aux rapports réels (recoupés avec l'API sur 90 paris tirés au hasard : aucun écart), impact d'une mise de 5 € inclus. Nombre de places payées d'après les partants déclarés (accord 99,7 % avec les rapports). Rapport complet : [BACKTEST_2026-12.md](BACKTEST_2026-12.md).
 
 ## En bref
 
 - **Hors échantillon, les couplés et la cote britannique tiennent.** Test sur 2024-2025, 20 mois jamais vus, stratégies et seuils gelés : couplé gagnant +15 % (z 3,7), couplé placé +10 % (z 3,2), `sp_P` +11 % (z 2,4), `sp_G` +21 % (z 1,9).
+- **3e période (déc. 2025 → mai 2026)** : le couplé placé confirme (+15 %, z 2,7, 6 mois positifs sur 6). Le couplé gagnant faiblit (+5 %, z 0,7). La matrice hors top 12 tombe à 0 %.
 - **Le placé au trot échoue** : +0,6 %. C'était du surajustement.
 - **La grande inconnue est l'argent tardif.** Tous ces chiffres décident sur les pools **finaux**. Or, sur les premiers relevés réels (8 déc. 2026, 5 courses), seulement **23 % du pool gagnant final est joué à T-4**, et 41 % à T-1. À T-30, les couplés perdent 16 %.
 - **Prochaine étape.** La veille enregistre désormais les signaux à T-4, T-2 et T-1 : quelques semaines de paper trading diront si l'avantage survit à une décision prise une à deux minutes avant le départ.
 
-| Stratégie (mise 5 €) | 2026, pools finaux [IC 95 %] | 2024-25 hors échantillon (gelée) | Verdict |
+| Stratégie (mise 5 €) | 2026, pools finaux [IC 95 %] | Hors échantillon (gelée) : 2024-25 ; déc. 2025 → mai 2026 | Verdict |
 |---|---|---|---|
-| `couple_CG_1.30` (couplé gagnant) | +21 % [+9 ; +34], z 3,2 | **+15 %**, z 3,7, 16/20 mois | Solide sur pools finaux ; dépend de T-1 |
-| `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 | **+10 %**, z 3,2, 15/20 mois | Idem |
-| `matrice_CG_1.30` (CG hors top 12) | +20 %, z 3,6, 9/10 mois | **+15 %**, z 3,1, 15/20 mois ; 2024 +31 %, 2025 +4 % | Tient, mais faiblit ; paper seulement (≈ 70 paris/jour) |
+| `couple_CG_1.30` (couplé gagnant) | +21 % [+9 ; +34], z 3,2 | **+15 %**, z 3,7, 16/20 mois ; déc.→mai +5 % | Faiblit ; dépend de T-1 |
+| `couple_CP_1.30` (couplé placé) | +17 %, z 3,6 | **+10 %**, z 3,2, 15/20 mois ; déc.→mai **+15 %**, 6/6 | Le plus régulier ; dépend de T-1 |
+| `matrice_CG_1.30` (CG hors top 12) | +20 %, z 3,6, 9/10 mois | **+15 %**, z 3,1, 15/20 mois ; 2024 +31 %, 2025 +4 %, déc.→mai 0 % | **S'éteint** ; paper seulement |
 | `sp_P_1.05` (placé, étranger) | +15 % [+5 ; +25], z 2,8 | **+11 %**, z 2,4, 14/20 mois | Tient |
 | `sp_G_1.10` (gagnant, étranger) | +32 % [+11 ; +55], z 2,7 | **+21 %**, z 1,9, 12/20 mois | Plausible, très dispersé |
 | `placemod_P_trot` (placé, trot) | +4,7 % [+1,3 ; +8,1], z 2,7 | +0,6 %, z 0,5 | **Échoue** : surajusté |
@@ -62,6 +63,20 @@ Pour les 12 combinaisons les plus jouées, le PMU publie la mise, donc le rappor
 Le PMU publie aussi les rapports probables de **toutes** les paires (depuis 2024). Le rapport probable final colle au dividende réel : écart médian -0,8 %. Sur 282 jours de 2026, la même règle (EV ≥ 1,30, rapport ≤ 100, mise de 5 € incluse) appliquée aux paires **hors** top 12 donne +20 % (19 560 paris, z 3,6, 9 mois positifs sur 10). Même la probabilité du seul marché gagnant (`p_cal`, sans modèle de forme) fait +13 % (z 2,2). Conclusion : le pool couplé est réellement moins efficace que le pool gagnant ; le gain ne s'explique pas par la sélection des 12 combinaisons publiées.
 
 **Hors échantillon 2024-2025** (règle gelée, TRJ de la période 0,763) : +15,5 % sur 26 070 paris, z 3,1, 15 mois positifs sur 20 ; bootstrap par jour IC 95 % [+5 % ; +27 %]. Mais l'avantage fond : +31 % en 2024, +4 % en 2025 (par trimestre : +23, +33, +36, -4, +6, +8, +5 %). La baisse est significative (z ≈ 2,6). Le couplé du top 12 baisse aussi, moins fort (+23 % au 2e semestre 2024, +9 % au 2e semestre 2025). Tout le gain vient des paires à EV entre 1,5 et 3 (+35 %) ; entre 1,30 et 1,5, c'est +1,6 %. Le seuil de 1,30 a été choisi sur 2026 : ne pas le changer après coup, mais le noter.
+
+### 3e période hors échantillon : déc. 2025 → mai 2026
+
+Couplés collectés après coup, règles gelées, TRJ de la période (CG 0,765, CP 0,759), mise 5 €.
+
+| Stratégie | Paris | ROI | IC 95 % (jours) | Mois positifs |
+|---|---|---|---|---|
+| `couple_CP_1.30` | 2 502 | **+14,5 %**, z 2,7 | [+4 ; +26] | 6/6 |
+| `couple_CG_1.30` | 4 227 | +4,8 %, z 0,7 | [-7 ; +17] | 4/6 |
+| `matrice_CG_1.30` | 9 755 | +0,3 %, z 0,0 | — | 3/6 |
+
+Pour la matrice, les 3 mois vraiment nouveaux (déc. → fév.) sont négatifs (-14, -34, -11 %) ; mars → mai, inclus dans la période qui a servi à la concevoir, sont positifs (+15 à +18 %). Suite de la matrice : +31 % (2024), +4 % (2025), 0 % ici. L'avantage du couplé gagnant suit la même pente, moins forte : +23 % (2e semestre 2024), +9 % (2e semestre 2025), +5 % ici. Le couplé placé, lui, tient sur les trois périodes.
+
+Les stratégies SP, `placemod` et `drz` ont été conçues sur mars → déc. 2026 : seuls déc. → fév. sont neufs pour elles. Sur ces 3 mois, `sp_P_1.05` fait +23 à +29 % par mois.
 
 ### Courses étrangères : la cote britannique bat le pool PMU
 
@@ -130,7 +145,7 @@ L'avantage fond avec la mise. Pour `placemod_P_trot` : +4,9 % à 5 €, +3,9 % �
 
 ## Plan d'exécution (si le paper trading confirme)
 
-- **Volume.** 20 à 25 paris par jour au maximum, à la main. Priorité : couplés gagnants en journée en France, puis SP Royaume-Uni et Irlande. Ne pas automatiser les clics : c'est probablement contraire aux conditions d'utilisation du PMU.
+- **Volume.** 20 à 25 paris par jour au maximum, à la main. Priorité : couplés placés en France, puis SP Royaume-Uni et Irlande, puis couplés gagnants. Ne pas automatiser les clics : c'est probablement contraire aux conditions d'utilisation du PMU.
 - **Mises.** Mise plate de 2 à 5 € ; bankroll de référence 1 500 €.
 - **Arrêt.** Arrêter si le ROI est inférieur à -10 % après 1 000 paris.
 - **Gain réaliste.** Quelques centaines d'euros par an à ces mises, avec une forte variance.
@@ -138,5 +153,5 @@ L'avantage fond avec la mise. Pour `placemod_P_trot` : +4,9 % à 5 €, +3,9 % �
 ## Prochaines étapes
 
 1. **Veille quotidienne.** Lancer chaque jour le workflow « Veille des courses » : signaux à T-4, T-2 et T-1, réglés chaque matin. Après environ 4 semaines, garder le relevé le plus tardif qui reste rentable.
-2. **3e période hors échantillon : déc. 2025 → mai 2026.** Les couplés de cette période (jamais vus) sont en cours de collecte : ils diront si la baisse de 2025 continue.
+2. **Surveiller la pente du couplé gagnant.** Il est passé de +23 % à +5 % en 18 mois hors échantillon. Si le paper trading le confirme proche de 0, le retirer des alertes.
 3. **Dérive des cotes.** Si l'avantage fond à T-1, modéliser la dérive T-1 → départ à partir des relevés et de la tendance publiée par le PMU.

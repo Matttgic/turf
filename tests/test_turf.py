@@ -272,3 +272,6 @@ def test_esperances_matrice():
                                     exclure=pd.DataFrame({"course_id": ["c"], "combi": ["1-3"]}))
     assert list(ev["combi"]) == ["1-2"]  # 1-3 publiée, 3-4 plafonnée à 999
     assert abs(ev["rapport_estime"].iloc[0] - 20.0) < 1e-9 and abs(ev["ev"].iloc[0] - 20.0 / 6) < 1e-9
+    # une gagnante hors top 12 (mise 0, ajoutée pour le règlement) n'est pas une combinaison publiée
+    ex = pd.DataFrame({"course_id": ["c", "c"], "combi": ["1-3", "1-2"], "mise": [50.0, 0.0]})
+    assert list(couples.esperances_matrice(pred, m, mise=0.0, trj=0.8, exclure=ex)["combi"]) == ["1-2"]
