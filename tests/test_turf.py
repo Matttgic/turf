@@ -287,3 +287,28 @@ def test_veiller_programme_vide_ne_termine_pas(tmp_path):
 
     res = live.veiller(Client(), Store(tmp_path), duree_min=0.005, pause_s=0.05)
     assert res["termine"] is False and res["releves"] == 0
+
+
+def test_site(tmp_path):
+    import json
+    import re
+    from datetime import date
+
+    import pandas as pd
+    from turf import site
+    from turf.store import Store
+
+    st = Store(tmp_path / "d")
+    st.write("paper", date(2026, 12, 9), pd.DataFrame({
+        "ts": [1, 2, 3], "date": ["2026-12-09"] * 3, "strategie": ["couple_CP_1.30", "couple_CP_1.30", "favori_P"],
+        "releve": ["T-2", "T-2", "T-4"], "course_id": ["2026-12-09_R1C1"] * 3, "pari": ["CP", "CP", "P"],
+        "num": [-1, -1, 4], "nom": ["1-2", "3-4", "</script>X"], "cote_vue": [9.0, 7.0, 2.0], "ev": [1.4, 1.3, None],
+        "mise_ref": [5.0] * 3, "gain": [3.0, -1.0, None], "regle": [True, True, False],
+    }))
+    f = site.generer(st, tmp_path / "s")
+    html = f.read_text(encoding="utf-8")
+    d = json.loads(re.search(r'id="donnees" type="application/json">(.*?)</script>', html, re.S).group(1))
+    cp = next(s for s in d["strategies"] if s["nom"] == "couple_CP_1.30")
+    assert cp["regles"] == 2 and cp["gain_eur"] == 10.0 and cp["roi"] == 1.0
+    assert d["courbes"]["couple_CP_1.30@T-2"] == [["2026-12-09", 10.0]]
+    assert "</script>X" not in html  # nom de cheval échappé dans le JSON

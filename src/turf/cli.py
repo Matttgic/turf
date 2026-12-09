@@ -179,6 +179,12 @@ def cmd_bilan(a) -> None:
     print(txt)
 
 
+def cmd_site(a) -> None:
+    from .site import generer
+
+    print(generer(Store(a.data), a.sortie))
+
+
 def cmd_regler(a) -> None:
     from .live import regler_paper
 
@@ -240,6 +246,10 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("bilan", help="Bilan du paper trading")
     p.add_argument("--sortie", default=None)
     p.set_defaults(func=cmd_bilan)
+
+    p = sub.add_parser("site", help="Page de suivi du paper trading (HTML statique)")
+    p.add_argument("--sortie", default="_site")
+    p.set_defaults(func=cmd_site)
 
     p = sub.add_parser("regler", help="Règle les signaux paper d'une date (après collecte)")
     p.add_argument("--date", type=_date, default=_date("hier"))

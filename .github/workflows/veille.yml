@@ -39,6 +39,8 @@ jobs:
       - run: scripts/donnees.sh preparer
       - name: Veille par tranches de 60 minutes
         id: veille
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "debut=$(date +%s)" >> "$GITHUB_OUTPUT"
           for tranche in 1 2 3 4 5; do
@@ -46,7 +48,11 @@ jobs:
             python -m turf veille --duree-min 60 --mise "${{ vars.TURF_MISE || '5' }}"
             code=$?
             set -e
-            scripts/donnees.sh publier "Veille $(date -u +%Y-%m-%dT%H:%M)Z"
+            out=$(scripts/donnees.sh publier "Veille $(date -u +%Y-%m-%dT%H:%M)Z")
+            echo "$out"
+            case "$out" in  # nouvelles données : la page de suivi est reconstruite
+              *Publié*) gh workflow run page.yml --repo "$GITHUB_REPOSITORY" --ref main >/dev/null 2>&1 || true ;;
+            esac
             if [ "$code" = "3" ]; then
               echo "fini=oui" >> "$GITHUB_OUTPUT"
               break

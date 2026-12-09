@@ -37,7 +37,8 @@ Détails des stratégies : [docs/STRATEGIES.md](docs/STRATEGIES.md). Format des 
 2. Actions → **Rattrapage historique** → `debut = 2023-01-01`. Il se relance seul jusqu'à la fin (quelques heures) et publie sur la branche `donnees`.
 3. Automatique ensuite :
    - **Collecte quotidienne** (7 h 17) : résultats de la veille, règlement du paper trading, `BILAN_PAPER.md`.
-   - **Veille des courses** (≈ 9 h 35 → dernière course) : relevés et signaux.
+   - **Veille des courses** (en continu, relance chaque nuit) : relevés et signaux.
+   - **Page de suivi** : https://matttgic.github.io/turf/ — paper trading par stratégie et par moment de décision, argent tardif, derniers signaux. Reconstruite après chaque tranche de veille et chaque collecte. Une fois : Settings → Pages → Source « GitHub Actions ».
    - **Backtest** (lundi) : `donnees/rapports/BACKTEST.md`.
 4. Alertes Telegram (facultatif) : secrets `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID`. Variable `TURF_ALERTES` = stratégies à notifier (défaut : `couple_CG_1.30,couple_CP_1.30,sp_P_1.05`, les stratégies confirmées hors échantillon ; `matrice_CG_1.30` est en paper seulement). Variable `TURF_MISE` = mise de référence en € (défaut 5).
 5. Arrêt de la veille : variable de dépôt `VEILLE_AUTO=non`.
@@ -53,6 +54,7 @@ python -m turf veille --duree-min 120                  # relevés + paper tradin
 python -m turf collecte --date hier                    # résultats + règlement
 python -m turf externes --debut 2026-01-01            # ZEturf, Sporting Life, couplés manquants
 python -m turf bilan                                   # bilan du paper trading
+python -m turf site --sortie _site                     # page de suivi (HTML statique)
 pytest -q
 ```
 
