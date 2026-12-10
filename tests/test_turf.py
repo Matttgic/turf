@@ -369,3 +369,39 @@ def test_matrice_paires_en_double():
     p = pd.DataFrame({"strategie": ["m"] * 3, "releve": ["T-1"] * 3, "course_id": ["c"] * 3, "num": [-1] * 3,
                       "nom": ["3-12", "3-12", "1-2"]})
     assert len(dedoublonner(p)) == 2
+
+
+def test_diagnostic(tmp_path):
+    from datetime import date
+
+    import numpy as np
+    import pandas as pd
+
+    from turf import diagnostic
+    from turf.live import _proba_pari
+    from turf.store import Store
+
+    s, d = Store(tmp_path), date(2026, 12, 9)
+    s.write("partants", d, pd.DataFrame({"course_id": ["c"], "num": [3], "mise_p": [200.0]}))
+    s.write("courses", d, pd.DataFrame({"course_id": ["c"], "pool_p": [1000.0]}))
+    s.write("cotes_couples", d, pd.DataFrame({"course_id": ["c"], "pari": ["CG"], "combi": ["1-2"], "mise": [10.0],
+                                              "total": [200.0], "releve": ["T-2"], "ts": [1]}))
+    s.write("couples", d, pd.DataFrame({"course_id": ["c"], "pari": ["CG"], "combi": ["1-2"], "mise": [20.0],
+                                        "total": [300.0], "div": [0.0]}))
+    s.write("cotes_cg", d, pd.DataFrame({"course_id": ["c"], "combi": ["4-9"], "rapport": [50.0], "total": [200.0], "releve": ["T-2"]}))
+    s.write("matrice_cg", d, pd.DataFrame({"course_id": ["c"], "combi": ["4-9"], "rapport": [40.0], "total": [300.0]}))
+    p = pd.DataFrame({
+        "date": ["2026-12-09"] * 4, "course_id": ["c"] * 4, "releve": ["T-2"] * 4, "strategie": ["g", "p", "cg", "m"],
+        "pari": ["G", "P", "CG", "CG"], "num": [1, 3, -1, -1], "nom": ["A", "B", "1-2", "4-9"],
+        "cote_vue": [10.0, 4.0, 20.0, 50.0], "cote_finale": [8.0, 3.0, np.nan, np.nan],
+        "mise_p_vue": [np.nan, 100.0, np.nan, np.nan], "pool_p_vue": [np.nan, 800.0, np.nan, np.nan],
+        "ev": [1.5, 1.2, 1.6, 1.4], "p_mod": [np.nan, np.nan, 0.08, 0.028], "retour": [9.0, 0.0, 0.0, 1.0]})
+    r = diagnostic.derive(p, s)
+    assert np.allclose(r, [0.8, (1000 / 200) / (800 / 100), (300 / 20) / (200 / 10), 0.8])
+    b = diagnostic.bilan(p.assign(derive=r))
+    # p_pari : G → ev / cote (0,15), P inconnu, couplés → p_mod ; le 4-9 remboursé est exclu
+    assert b["n_proba"] == 2 and b["gagnes"] == 1 and abs(b["attendus"] - 0.23) < 1e-9
+    assert b["n_derive"] == 4 and abs(b["ev_finale"] - np.mean(p["ev"] * r)) < 1e-4
+    row = pd.Series({"p_sp": 0.21, "pp_sp": 0.55, "p_mkt": 0.1})
+    assert _proba_pari(row, "ev_g_sp") == 0.21 and _proba_pari(row, "ev_p_sp") == 0.55
+    assert _proba_pari(row, "ev_g_brut") == 0.1 and np.isnan(_proba_pari(row, None))

@@ -150,6 +150,18 @@ Relevés de la veille du 8 décembre 2026 : 5 à 6 courses françaises seulement
 | T-2 | 33 % | 0,49 |
 | T-1 | 41 % | 0,58 |
 
+**Effet mesuré sur nos paris (9 décembre 2026, une seule journée, décision à T-2)** : rapport au départ comparé au rapport vu, et espérance recalculée au départ (même probabilité, rapport final ; `src/turf/diagnostic.py`, affiché sur la page).
+
+| Stratégie | Rapport au départ | Espérance vue → au départ |
+|---|---|---|
+| Couplé placé | -25 % | 1,56 → 1,21 |
+| Couplé gagnant | -17 % | 1,68 → 1,41 |
+| Couplé, paires rares | -14 % | 1,73 → 1,29 |
+| Gagnant à l'étranger | -33 % | 1,55 → 0,98 |
+| Placé à l'étranger | -34 % | 1,56 → 0,96 |
+
+À confirmer sur plusieurs semaines. Si cela se confirme : les couplés gardent un avantage au départ, mais pas les courses étrangères, dont le pool PMU se forme dans la dernière minute.
+
 D'après l'audit, l'avantage des couplés n'est plus que de +5 % (CG) et +1 % (CP) quand la moitié du mouvement est connue. Décider à T-4 est donc probablement trop tôt. Les signaux sont enregistrés à T-4, T-2 et T-1, et le bilan du paper les sépare (`stratégie @relevé`).
 
 ## Ce qui ne marche pas (testé)

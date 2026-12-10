@@ -127,6 +127,16 @@ def releve_course(client: PmuClient, d: date, course: dict) -> tuple[pd.DataFram
     return cotes, prep
 
 
+def _proba_pari(row: pd.Series, ev_col: str | None) -> float:
+    """Probabilité que le pari paie, derrière l'espérance `ev_col` (ev_g_sp → p_sp, ev_p_sp → pp_sp)."""
+    if not ev_col or not ev_col.startswith("ev_") or ev_col.count("_") < 2:
+        return np.nan
+    _, sorte, suffixe = ev_col.split("_", 2)
+    col = f"pp_{suffixe}" if sorte == "p" else {"brut": "p_mkt"}.get(suffixe, f"p_{suffixe}")
+    v = row.get(col)
+    return round(float(v), 4) if v is not None and pd.notna(v) else np.nan
+
+
 def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFrame:
     if prep.empty or prep["pool_g"].isna().all():
         return pd.DataFrame()
@@ -180,6 +190,7 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
                     "p_mod": round(float(row["p_mod"]), 4) if "p_mod" in row and pd.notna(row["p_mod"]) else np.nan,
                     "sp_vue": row["sp"] if "sp" in row and pd.notna(row["sp"]) else np.nan,
                     "ev": round(float(row[s.ev]), 4) if s.ev and pd.notna(row.get(s.ev)) else np.nan,
+                    "p_pari": _proba_pari(row, s.ev),
                     "mise_g_vue": row["mise_g_c"],
                     "mise_p_vue": row["mise_p_c"],
                     "pool_g_vue": row["pool_g"],
@@ -192,7 +203,8 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
             for _, row in ev[(ev["pari"] == pari) & (ev["ev"] >= seuil)].iterrows():
                 out.append({"strategie": nom, "pari": pari, "course_id": row["course_id"], "num": -1,
                             "nom": row["combi"], "cote_vue": round(float(row["rapport_estime"]), 2),
-                            "p_mod": round(float(row["proba"]), 4), "ev": round(float(row["ev"]), 4)})
+                            "p_mod": round(float(row["proba"]), 4), "p_pari": round(float(row["proba"]), 4),
+                            "ev": round(float(row["ev"]), 4)})
         mat = prep.attrs.get("matrice")
         if mat is not None and not mat.empty:  # paires hors top 12 (paper seulement : volume trop élevé pour des alertes)
             trj = (ctx.trj_couples or couples.TRJ_DEFAUT)["CG"]
@@ -201,7 +213,8 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
                 for _, row in evm[(evm["ev"] >= seuil) & (evm["rapport_probable"] <= rmax)].iterrows():
                     out.append({"strategie": nom, "pari": "CG", "course_id": row["course_id"], "num": -1,
                                 "nom": row["combi"], "cote_vue": round(float(row["rapport_estime"]), 2),
-                                "p_mod": round(float(row["proba"]), 4), "ev": round(float(row["ev"]), 4)})
+                                "p_mod": round(float(row["proba"]), 4), "p_pari": round(float(row["proba"]), 4),
+                                "ev": round(float(row["ev"]), 4)})
     return pd.DataFrame(out)
 
 

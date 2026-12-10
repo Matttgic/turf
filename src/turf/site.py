@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import mises
+from . import diagnostic, mises
 from .live import dedoublonner
 from .couples import DESCRIPTIONS as DESCRIPTIONS_COUPLES
 from .store import Store
@@ -140,6 +140,13 @@ def donnees_page(store: Store) -> dict:
     out["jours"] = int(p["date"].nunique())
     out["mise"] = _nombre(np.median(p["mise_eur"]), 2)
 
+    ret = p["retenue"] = p["strategie"].isin(list(RETENUES))
+    p["derive"] = np.nan
+    if ret.any():
+        try:
+            p.loc[ret, "derive"] = diagnostic.derive(p[ret], store).to_numpy()
+        except Exception as exc:  # un diagnostic ne doit pas empêcher la page
+            print(f"Dérive non calculée : {exc}")
     for (nom, rel), g in p.groupby(["strategie", "releve"]):
         r = g[g["regle"]]
         n = len(r)
@@ -151,6 +158,7 @@ def donnees_page(store: Store) -> dict:
             "ic95": _nombre(1.96 * r["gain"].std(ddof=1) / math.sqrt(n)) if n > 1 else None,
             "gagnants": int((r["gain"] > 0).sum()),
             "variantes": mises.variantes(r, nom) if nom in RETENUES else [],
+            "diagnostic": diagnostic.bilan(r) if nom in RETENUES and n else None,
         })
 
     for nom in RETENUES:

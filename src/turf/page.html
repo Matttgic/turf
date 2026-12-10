@@ -181,13 +181,18 @@ h1 { font-size: clamp(28px, 5.4vw, 52px); line-height: 1.06; letter-spacing: -0.
 .rels b { display: block; font-size: 13px; font-weight: 600; }
 .rels span { color: var(--ink3); }
 .vars { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; }
-.vr { display: grid; grid-template-columns: 1fr 34px 58px 52px; gap: 8px; align-items: baseline; font-size: 12.5px; padding: 3px 0; }
+.vr { display: grid; grid-template-columns: 1fr 30px 66px 50px; gap: 8px; align-items: baseline; font-size: 12.5px; padding: 3px 0; }
 .vh { align-items: center; font-size: 11.5px; } .vh .vl { font-weight: 600; display: flex; align-items: center; gap: 6px; overflow: visible; }
 .vr .vn.r { text-align: right; }
 .vr .vl { color: var(--ink2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vr .vn { color: var(--ink3); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .vr b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .vr .vg { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.diag .dr { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: baseline; font-size: 12.5px; padding: 3px 0; }
+.diag .dr .vl { display: flex; align-items: center; gap: 6px; overflow: visible; }
+.diag .dr b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.diag .dr .vn { grid-column: 1 / -1; text-align: left; margin-top: -2px; }
+.diag .dr .vn:empty { display: none; }
 .foot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; }
 .dots { display: none; justify-content: center; gap: 6px; margin-top: 12px; }
 .dots button { width: 7px; height: 7px; border-radius: 99px; border: 0; padding: 0; background: var(--line2); cursor: pointer; transition: width .3s, background .3s; }
@@ -216,6 +221,13 @@ h1 { font-size: clamp(28px, 5.4vw, 52px); line-height: 1.06; letter-spacing: -0.
 .tbar { height: 10px; border-radius: 99px; background: var(--card2); position: relative; overflow: hidden; }
 .tbar .q { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, #7c5cff 22%, transparent); border-radius: 99px; }
 .tbar .m { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--s1), #7c5cff); transition: width 1.1s cubic-bezier(.22,1,.36,1); }
+.eff { margin-top: 8px; }
+.er { display: grid; grid-template-columns: 1fr 64px 92px; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.er:last-child { border-bottom: 0; }
+.er .en { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.er .en i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.er b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.er .ee { text-align: right; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trow .p { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Signaux */
@@ -280,7 +292,8 @@ footer a { color: var(--ink2); }
   .sec-t { margin: 18px 0 10px; } .sec-t h2 { font-size: 17px; }
   .strats { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin: 0 -14px; padding: 2px 14px 4px; scrollbar-width: none; }
   .strats::-webkit-scrollbar { display: none; }
-  .strats .card, .strats .card.wide { flex: 0 0 88%; scroll-snap-align: center; }
+  .strats .card, .strats .card.wide { flex: 0 0 88%; scroll-snap-align: center; gap: 8px; }
+  .strat .roi { font-size: 30px; } .spark { height: 36px; }
   .dots { display: flex; }
   .readout .rv { font-size: 24px; text-align: left; } .readout .rd { text-align: left; }
   .sig { grid-template-columns: 1fr auto; gap: 10px; padding: 9px 2px; align-items: start; } .sig .when { display: none; }
@@ -459,6 +472,10 @@ footer a { color: var(--ink2); }
       ex: "Cote vue 8,0, cote finale 6,5 : si le pari gagne, il rapporte 19 % de moins que prévu." },
     ev: { t: "Espérance (EV)", p: "Probabilité estimée × rapport. Au-dessus de 1, le pari gagne en moyenne ; chaque stratégie a son seuil (1,05 à 1,30).",
       ex: "Probabilité 25 %, cote 5 : espérance 1,25, soit 1,25 € récupéré en moyenne par euro misé." },
+    derive: { t: "Rapport au départ", p: "Écart entre le rapport vu au moment de la décision et le rapport au départ, celui qui est payé (médiane des paris). C'est l'effet de l'argent joué après nous. L'espérance au départ garde la même probabilité, avec le rapport final : si elle reste au-dessus de 1, l'avantage survit. On le voit en quelques jours, bien avant que le rendement soit fiable.",
+      ex: "Couplé vu à 20 à T-2, payé 15 au départ : −25 %. Espérance vue 1,60 → 1,60 × 0,75 = 1,20 au départ : encore gagnant. À 1,60 × 0,60 = 0,96, l'avantage aurait disparu." },
+    calib: { t: "Gagnants réels et attendus", p: "Le modèle donne une probabilité de gain pour chaque pari ; leur somme est le nombre de gagnants attendu. S'il y a nettement moins de gagnants que prévu (plus de 2 fois l'écart indiqué), le modèle est trop optimiste. Plus rapide à lire que le rendement : il ne dépend pas des gros rapports.",
+      ex: "40 couplés à 10 % de chances chacun : 4 gagnants attendus, ± 1,9. Avec 3 ou 5 gagnants, tout va bien. Avec 0 sur 120 paris (12 attendus), le modèle se trompe." },
     variantes: { t: "Variantes testées", p: "Les mêmes signaux, rejoués autrement. Mise fixe : 5 € par pari. Selon l'avantage : 5 € pour un avantage habituel, jusqu'à 15 € quand l'espérance est forte, 2 € quand elle est juste au seuil. Règle stricte : seulement les paris à forte espérance, donc moins de paris. Le règlement tient compte de l'effet de notre propre mise sur le rapport.",
       ex: "Placé à l'étranger, espérance 1,38 : l'avantage (+38 %) est le double de l'habituel (+19 %), donc 10 € au lieu de 5 €. Sur l'historique, la règle stricte (espérance ≥ 1,25) fait passer ce pari de +20 % à +28 %, avec 2,5 fois moins de paris." },
     pool: { t: "Pool et TRJ", p: "Le pool est le total des mises d'une course pour un type de pari. Le PMU en reverse une part aux gagnants (le TRJ) et garde le reste.",
@@ -720,6 +737,27 @@ footer a { color: var(--ink2); }
         });
         card.appendChild(vb);
       }
+      const dg = s && s.diagnostic;
+      if (dg) {
+        const db = el("div", { class: "vars diag" });
+        const lig = (cle, label, val, cv, detail) => {
+          const row = el("div", { class: "dr" });
+          const l = el("span", { class: "vl" }, label); l.appendChild(ib(cle, "Qu'est-ce que : " + label)); row.appendChild(l);
+          row.appendChild(el("b", { class: cv }, val)); row.appendChild(el("span", { class: "vn" }, detail)); db.appendChild(row);
+        };
+        if (dg.derive != null) {
+          const ok = dg.ev_finale == null ? "" : dg.ev_finale >= 1.05 ? "up" : dg.ev_finale < 1 ? "down" : "";
+          lig("derive", "Rapport au départ", pct(dg.derive - 1), cls(dg.derive - 1),
+              dg.ev_finale != null ? "espérance " + nf(2).format(dg.ev_vue) + " → " : "");
+          if (dg.ev_finale != null) db.lastChild.lastChild.appendChild(el("b", { class: ok }, nf(2).format(dg.ev_finale)));
+        }
+        if (dg.n_proba) {
+          const zz = dg.attendus_sd > 0 ? (dg.gagnes - dg.attendus) / dg.attendus_sd : 0;
+          lig("calib", "Gagnants", ent(dg.gagnes) + " / " + nf(1).format(dg.attendus), Math.abs(zz) < 2 ? "" : zz > 0 ? "up" : "down",
+              "attendus ± " + nf(1).format(dg.attendus_sd));
+        }
+        if (db.childElementCount) card.appendChild(db);
+      }
       const f = el("div", { class: "foot tiny" }, "Attendu : " + r.attendu); f.appendChild(ib("attendu", "Que veut dire attendu ?"));
       f.appendChild(el("span", { class: "code" }, r.nom)); card.appendChild(f);
       box.appendChild(card); cards.push(card);
@@ -836,6 +874,22 @@ footer a { color: var(--ink2); }
     const tt = D.tardif.find(t => t.releve === st.releve);
     if (tt) box.appendChild(el("p", { class: "sub", style: "margin-top:12px" }, "À " + st.releve + ", " + pct(tt.part_g, false) + " des mises finales sont jouées : le reste (" + pct(1 - tt.part_g, false) + ") arrive après la décision et peut faire bouger la cote."));
     box.appendChild(el("p", { class: "tiny", style: "margin-top:8px" }, "Barre pleine : médiane ; zone claire : la moitié centrale des courses (" + (D.tardif[0] ? D.tardif[0].courses : 0) + " courses)."));
+    // effet sur nos paris : rapport et espérance au départ, par stratégie
+    const lignes = D.retenues.map(r => [r, S(r.nom, st.releve)]).filter(([, x]) => x && x.diagnostic && x.diagnostic.derive != null);
+    if (!lignes.length) return;
+    const h = el("div", { class: "h", style: "margin-top:18px" }); h.appendChild(el("h3", null, "Effet sur nos paris à " + st.releve)); h.appendChild(ib("derive", "Comment lire cet effet ?"));
+    box.appendChild(h);
+    box.appendChild(el("p", { class: "sub" }, "Rapport au départ comparé au rapport vu, et espérance au départ."));
+    const tb = el("div", { class: "eff" });
+    lignes.forEach(([r, x]) => {
+      const dg = x.diagnostic, row = el("div", { class: "er", style: "--c:" + R[r.nom].c });
+      const n = el("span", { class: "en" }); n.appendChild(el("i")); n.append(r.titre); row.appendChild(n);
+      row.appendChild(el("b", { class: cls(dg.derive - 1) }, pct(dg.derive - 1)));
+      const e = el("span", { class: "ee" }, dg.ev_vue != null ? nf(2).format(dg.ev_vue) + " → " : "");
+      if (dg.ev_finale != null) e.appendChild(el("b", { class: dg.ev_finale >= 1.05 ? "up" : dg.ev_finale < 1 ? "down" : "" }, nf(2).format(dg.ev_finale)));
+      row.appendChild(e); tb.appendChild(row);
+    });
+    box.appendChild(tb);
   }
   function courbes(anim) {
     const c = st.vue === "cumul";
