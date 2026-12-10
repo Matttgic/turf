@@ -601,12 +601,23 @@ footer a { color: var(--ink2); }
   // --- Résumé
   function resume(anim) {
     const live = document.getElementById("live"), lt = live.querySelector("span");
-    if (!D.dernier_releve) { lt.textContent = "Veille pas encore démarrée"; live.classList.remove("on"); }
+    const E = D.veille, heure = ms => new Date(ms).toLocaleTimeString("fr-FR", Object.assign({ hour: "2-digit", minute: "2-digit" }, tz));
+    const dr = D.dernier_releve ? "Dernier relevé de cotes : " + jourH(D.dernier_releve) : "Aucun relevé de cotes";
+    if (E && E.ts) {
+      // la veille donne signe de vie à chaque tranche (60 min) ; jusqu'à 2 h 30 la nuit, entre deux journées
+      const vivante = (Date.now() - E.ts) / 60000 < 150;
+      live.classList.toggle("on", vivante);
+      if (!vivante) lt.textContent = "Veille arrêtée · dernier signe " + depuis(E.ts);
+      else if (E.termine) lt.textContent = "Veille active · courses du jour terminées";
+      else if (E.prochaine && E.prochaine > Date.now()) lt.textContent = "Veille active · prochaine course à " + heure(E.prochaine);
+      else lt.textContent = "Veille active · " + (D.dernier_releve ? "relevé " + depuis(D.dernier_releve) : "en attente des courses");
+      live.title = "Dernier signe de vie : " + jourH(E.ts) + " · " + dr;
+    } else if (!D.dernier_releve) { lt.textContent = "Veille pas encore démarrée"; live.classList.remove("on"); }
     else {
       const m = (Date.now() - D.dernier_releve) / 60000;
-      live.classList.toggle("on", m < 90);  // la veille publie toutes les heures
-      lt.textContent = (m < 90 ? "Veille active · " : "Veille en pause · ") + depuis(D.dernier_releve);
-      live.title = "Dernier relevé de cotes publié : " + jourH(D.dernier_releve);
+      live.classList.toggle("on", m < 90);
+      lt.textContent = (m < 90 ? "Veille active · relevé " : "Dernier relevé ") + depuis(D.dernier_releve);
+      live.title = dr;
     }
     const a = agrege(st.releve), tot = D.retenues.length * OBJ;
     const lead = document.getElementById("lead"); lead.textContent = "";

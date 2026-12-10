@@ -314,6 +314,10 @@ def test_site(tmp_path):
     assert cp["regles"] == 2 and cp["gain_eur"] == 10.0 and cp["roi"] == 1.0
     assert d["courbes"]["couple_CP_1.30@T-2"] == [["2026-12-09", 10.0]]
     assert "</script>X" not in html  # nom de cheval échappé dans le JSON
+    assert d["veille"] is None
+    from turf.live import ecrire_etat
+    ecrire_etat(st, {"ts": 1, "termine": False, "prochaine": 2})
+    assert site.donnees_page(st)["veille"]["prochaine"] == 2
 
 
 def test_mises_variantes():

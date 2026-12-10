@@ -6,6 +6,7 @@ Le pari mutuel paie la cote finale, inconnue au moment de jouer : seul ce journa
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -322,7 +323,22 @@ def veiller(
                             alerter(sig, c)
                 log.info("%s %s (%.1f min) : relevé ok", c["course_id"], label, mins)
         time.sleep(pause_s)
+    t = now_ms()
+    restantes = [c["depart_ts"] for c in courses
+                 if c.get("depart_ts") and c["depart_ts"] > t - 60_000 and not nz.course_terminee(c)]
+    ecrire_etat(store, {"ts": t, "date": d.isoformat(), "termine": termine, "courses_restantes": len(restantes),
+                        "prochaine": int(min(restantes)) if restantes and not termine else None,
+                        "releves": n_rel, "signaux": n_sig})
     return {"date": d.isoformat(), "releves": n_rel, "signaux": n_sig, "termine": termine}
+
+
+def ecrire_etat(store: Store, etat: dict) -> None:
+    """Signe de vie de la veille (fin de chaque tranche), lu par la page de suivi."""
+    try:
+        store.root.mkdir(parents=True, exist_ok=True)
+        (store.root / "veille.json").write_text(json.dumps(etat, ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError as exc:
+        log.warning("État de la veille : %s", exc)
 
 
 # --------------------------------------------------------------------------

@@ -112,8 +112,14 @@ def donnees_page(store: Store) -> dict:
         "genere": int(time.time() * 1000), "depot": REPO,
         "retenues": [{"nom": n, **info, "description": _description(n)} for n, info in RETENUES.items()],
         "releves": list(RELEVES), "strategies": [], "courbes": {}, "tardif": [], "signaux": [],
-        "jours": 0, "dernier_releve": None, "mise": None,
+        "jours": 0, "dernier_releve": None, "mise": None, "veille": None,
     }
+    etat = store.root / "veille.json"
+    if etat.exists():
+        try:
+            out["veille"] = json.loads(etat.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
     cotes = store.read_range("cotes")
     if not cotes.empty and "ts" in cotes.columns:
         out["dernier_releve"] = int(pd.to_numeric(cotes["ts"], errors="coerce").max())
