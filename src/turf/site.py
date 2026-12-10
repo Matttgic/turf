@@ -6,6 +6,7 @@ Générée par `turf site` à partir de la branche `donnees`, publiée par le wo
 from __future__ import annotations
 
 import json
+from datetime import date
 import math
 import time
 from pathlib import Path
@@ -170,11 +171,19 @@ def donnees_page(store: Store) -> dict:
 
     s = p[p["strategie"].isin(list(RETENUES))]
     s = s.sort_values("ts", ascending=False).head(200) if "ts" in s.columns else s.tail(200)
+    hippo = {}
+    try:  # hippodrome : enregistré par la veille depuis déc. 2026, sinon table courses (après la collecte)
+        crs = store.read_range("courses", date.fromisoformat(str(s["date"].min()))) if len(s) else pd.DataFrame()
+        if not crs.empty and "hippodrome" in crs.columns:
+            hippo = crs.set_index("course_id")["hippodrome"].dropna().astype(str).to_dict()
+    except (ValueError, KeyError):
+        pass
     for row in s.to_dict("records"):
         ts, avant = pd.to_numeric(row.get("ts"), errors="coerce"), pd.to_numeric(row.get("minutes_avant"), errors="coerce")
         depart = round((ts + avant * 60_000) / 60_000) * 60_000 if pd.notna(ts) and pd.notna(avant) else None
         out["signaux"].append({
             "ts": _nombre(row.get("ts"), 0), "depart": _nombre(depart, 0), "date": _texte(row.get("date")), "course": _texte(row.get("course_id")),
+            "hippodrome": _texte(row.get("hippodrome")) or hippo.get(row.get("course_id")),
             "strategie": row["strategie"], "releve": row["releve"], "pari": _texte(row.get("pari")),
             "num": _nombre(row.get("num"), 0), "nom": _texte(row.get("nom")),
             "cote_vue": _nombre(row.get("cote_vue"), 2), "ev": _nombre(row.get("ev"), 3),

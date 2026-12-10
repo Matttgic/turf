@@ -221,6 +221,9 @@ def signaux_course(prep: pd.DataFrame, ctx: Contexte, mise: float) -> pd.DataFra
 # --------------------------------------------------------------------------
 # Alertes Telegram (optionnelles)
 # --------------------------------------------------------------------------
+PARIS_PMU = {"G": "Simple gagnant", "P": "Simple placé", "CG": "Couplé gagnant", "CP": "Couplé placé"}
+
+
 def alerter(sig: pd.DataFrame, course: dict) -> None:
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not token or not chat or sig.empty:
@@ -233,8 +236,8 @@ def alerter(sig: pd.DataFrame, course: dict) -> None:
         f"🏇 R{course['reunion']}C{course['course']} {course.get('hippodrome', '')} — départ {str(course.get('depart', ''))[11:16]}"
     ]
     for _, s in sig.iterrows():
-        typ = {"G": "GAGNANT", "P": "PLACÉ", "CG": "COUPLÉ GAGNANT", "CP": "COUPLÉ PLACÉ"}.get(s["pari"], s["pari"])
-        cheval = f"{s['nom']}" if s["pari"] in couples.PARTS else f"n°{s['num']} {s['nom']}"
+        typ = PARIS_PMU.get(s["pari"], s["pari"]).upper()
+        cheval = str(s["nom"]).replace("-", " - ") if s["pari"] in couples.PARTS else f"n° {s['num']} {s['nom']}"
         lignes.append(f"• {typ} {cheval} (cote {s['cote_vue']}) EV {s['ev']:.2f} [{s['strategie']}]")
     try:
         requests.post(
@@ -328,6 +331,7 @@ def veiller(
                         sig.insert(1, "minutes_avant", round(mins, 2))
                         sig.insert(2, "date", d.isoformat())
                         sig["mise_ref"] = mise
+                        sig["hippodrome"] = c.get("hippodrome")
                         sig["version"] = VERSION
                         sig["releve"] = label
                         store.append("paper", d, sig)

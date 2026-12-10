@@ -242,6 +242,8 @@ h1 { font-size: clamp(28px, 5.4vw, 52px); line-height: 1.06; letter-spacing: -0.
 .sig .t1 { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sig .t2 { font-size: 12.5px; color: var(--ink3); margin-top: 2px; }
 .sig .sel { font-weight: 600; }
+.sig .rc { font: 600 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 6px; border-radius: 6px; background: var(--card2); border: 1px solid var(--line); color: var(--ink); }
+.sig .t2 .cdot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .sig .when { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .sig .t2 .hd { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sig .when small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink3); }
@@ -483,6 +485,7 @@ footer a { color: var(--ink2); }
   };
   D.retenues.forEach(r => { INFO["s:" + r.nom] = { t: r.titre, p: r.explication, ex: r.exemple }; });
 
+  const PARI = { G: "Simple gagnant", P: "Simple placé", CG: "Couplé gagnant", CP: "Couplé placé" };
   const VAR = { fixe: () => "Mise fixe 5 €", avantage: () => "Selon l'avantage", stricte: v => "Stricte, EV ≥ " + nf(2).format(v.seuil) };
 
   // --- popover
@@ -900,7 +903,7 @@ footer a { color: var(--ink2); }
 
   // --- Signaux
   function signaux() {
-    const parPage = mobile() ? 6 : 10;
+    const parPage = mobile() ? 5 : 10;
     const tousS = D.signaux.filter(s => s.releve === st.releve);
     const n = { tous: tousS.length, attente: tousS.filter(s => !s.regle).length, regles: tousS.filter(s => s.regle).length };
     document.getElementById("sig-s").textContent = "Ce que les stratégies auraient joué à " + st.releve + ", du plus récent au plus ancien.";
@@ -922,16 +925,21 @@ footer a { color: var(--ink2); }
         : s.gain_eur < 0 ? el("span", { class: "pill down" }, "Perdu " + eur(s.gain_eur))
         : el("span", { class: "pill", title: "Non-partant dans la sélection : mise rendue" }, "Remboursé"));
       const mid = el("div");
-      const t1 = el("div", { class: "t1" }); t1.appendChild(el("span", { class: "cdot" })); t1.append(r.titre + " · ");
-      const couple = s.pari === "CG" || s.pari === "CP";
-      t1.appendChild(el("span", { class: "sel" }, couple ? "paire " + (s.nom || "") : ((s.num != null && s.num >= 0 ? "n° " + s.num + " " : "") + (s.nom || ""))));
+      // intitulé PMU : R1C4 · Couplé placé 3 - 13 / Simple placé n° 1 JOELYNN
+      const couple = s.pari === "CG" || s.pari === "CP", rc = (s.course || "").replace(/^\d{4}-\d{2}-\d{2}_/, "");
+      const t1 = el("div", { class: "t1" });
+      t1.appendChild(el("span", { class: "rc" }, rc));
+      t1.appendChild(el("span", { class: "sel" }, (PARI[s.pari] || s.pari) + " " + (couple ? (s.nom || "").replace("-", " - ")
+        : (s.num != null && s.num >= 0 ? "n° " + s.num : "") + (s.nom ? " " + s.nom : ""))));
       mid.appendChild(t1);
       const dep = s.depart || null, auj = jourDe(Date.now());
       const depTxt = dep ? (jourDe(dep) === auj ? "" : jourDe(dep) + " · ") + "départ " + heure(dep) : "";
-      const parts = [(s.course || "").replace(/^\d{4}-\d{2}-\d{2}_/, "")];
+      const parts = [r.titre];
+      if (s.hippodrome) parts.push(s.hippodrome.charAt(0) + s.hippodrome.slice(1).toLowerCase());
       parts.push((couple ? "rapport vu " : "cote vue ") + (s.cote_vue != null ? nf(2).format(s.cote_vue) : "—") + (s.cote_finale != null ? " → finale " + nf(2).format(s.cote_finale) : ""));
       if (s.ev != null) parts.push("espérance " + nf(2).format(s.ev));
       const t2 = el("div", { class: "t2" });
+      t2.appendChild(el("span", { class: "cdot" }));
       if (dep && mobile()) { t2.appendChild(el("b", { class: "hd" }, depTxt)); t2.append(" · "); }
       t2.append(parts.join(" · ")); mid.appendChild(t2);
       li.appendChild(mid);
