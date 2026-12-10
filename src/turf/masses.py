@@ -44,12 +44,15 @@ def lignes_matrice(js: dict | None, course_id: str) -> list[dict]:
     if not js:
         return []
     total = (js.get("totalEnjeu") or 0) / 100.0
-    out = []
+    out, vus = [], set()
     for r in js.get("rapportsParticipant") or []:
         n = r.get("numerosParticipant") or []
         if len(n) != 2:
             continue
         a, b = sorted(int(x) for x in n)
+        if (a, b) in vus:  # le PMU publie certaines paires dans les deux ordres (3-12 et 12-3)
+            continue
+        vus.add((a, b))
         out.append({"course_id": course_id, "combi": f"{a}-{b}", "rapport": r.get("rapportDirect"),
                     "tendance": r.get("tendance"), "grosse_prise": bool(r.get("grossePrise")), "total": total})
     return out

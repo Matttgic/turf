@@ -354,3 +354,18 @@ def test_a_regler(tmp_path):
     assert not a_regler(s, d)  # 90 % réglés : un pari indécidable ne relance pas la collecte
     s.write("paper", d, pd.DataFrame({"strategie": ["x"] * 10, "regle": [True] * 5 + [False] * 5}))
     assert a_regler(s, d)
+
+
+def test_matrice_paires_en_double():
+    import pandas as pd
+
+    from turf.live import dedoublonner
+    from turf.masses import lignes_matrice
+
+    js = {"totalEnjeu": 100000, "rapportsParticipant": [
+        {"numerosParticipant": [3, 12], "rapportDirect": 55.2}, {"numerosParticipant": [12, 3], "rapportDirect": 55.2},
+        {"numerosParticipant": [1, 2], "rapportDirect": 9.0}]}
+    assert [r["combi"] for r in lignes_matrice(js, "c")] == ["3-12", "1-2"]
+    p = pd.DataFrame({"strategie": ["m"] * 3, "releve": ["T-1"] * 3, "course_id": ["c"] * 3, "num": [-1] * 3,
+                      "nom": ["3-12", "3-12", "1-2"]})
+    assert len(dedoublonner(p)) == 2

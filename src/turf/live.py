@@ -344,6 +344,15 @@ def ecrire_etat(store: Store, etat: dict) -> None:
 # --------------------------------------------------------------------------
 # Règlement du paper trading et bilan
 # --------------------------------------------------------------------------
+CLE_SIGNAL = ["strategie", "releve", "course_id", "num", "nom"]
+
+
+def dedoublonner(p: pd.DataFrame) -> pd.DataFrame:
+    """Un signal par stratégie, relevé, course et sélection (la matrice PMU listait des paires en double)."""
+    cle = [c for c in CLE_SIGNAL if c in p.columns]
+    return p.drop_duplicates(cle) if cle else p
+
+
 def a_regler(store: Store, d: date, part_min: float = 0.9) -> bool:
     """Vrai si la journée a des signaux et que moins de 90 % sont réglés (règlement manqué ou incomplet)."""
     p = store.read("paper", d)
@@ -450,6 +459,7 @@ def bilan_paper(store: Store) -> pd.DataFrame:
     if p.empty or "regle" not in p.columns:
         return pd.DataFrame()
     p = p[p["regle"].fillna(False).astype(bool)].copy()
+    p = dedoublonner(p)
     if p.empty:
         return pd.DataFrame()
     p["mois"] = p["date"].str[:7]

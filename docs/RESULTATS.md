@@ -64,6 +64,8 @@ Le PMU publie aussi les rapports probables de **toutes** les paires (depuis 2024
 
 **Hors échantillon 2024-2025** (règle gelée, TRJ de la période 0,763) : +15,5 % sur 26 070 paris, z 3,1, 15 mois positifs sur 20 ; bootstrap par jour IC 95 % [+5 % ; +27 %]. Mais l'avantage fond : +31 % en 2024, +4 % en 2025 (par trimestre : +23, +33, +36, -4, +6, +8, +5 %). La baisse est significative (z ≈ 2,6). Le couplé du top 12 baisse aussi, moins fort (+23 % au 2e semestre 2024, +9 % au 2e semestre 2025). Tout le gain vient des paires à EV entre 1,5 et 3 (+35 %) ; entre 1,30 et 1,5, c'est +1,6 %. Le seuil de 1,30 a été choisi sur 2026 : ne pas le changer après coup, mais le noter.
 
+**Correction (déc. 2026).** La matrice du PMU liste environ 1 paire sur 4 dans les deux ordres (3-12 et 12-3) : ces paris étaient comptés deux fois. Sans doublons, 2024-2025 donne +15,3 % sur 20 160 paris, au lieu de +15,5 % sur 26 070. Le rendement ne change pas, mais les z-scores ci-dessus sont un peu surestimés. Doublons supprimés à la collecte, dans le calcul et dans le paper trading.
+
 ### 3e période hors échantillon : déc. 2025 → mai 2026
 
 Couplés collectés après coup, règles gelées, TRJ de la période (CG 0,765, CP 0,759), mise 5 €.

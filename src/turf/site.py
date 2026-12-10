@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from . import mises
+from .live import dedoublonner
 from .couples import DESCRIPTIONS as DESCRIPTIONS_COUPLES
 from .store import Store
 from .strategies import PAR_NOM
@@ -129,6 +130,7 @@ def donnees_page(store: Store) -> dict:
         return out
     p = p.copy()
     p["releve"] = p["releve"].fillna("T-4") if "releve" in p.columns else "T-4"
+    p = dedoublonner(p)
     p["regle"] = p["regle"].fillna(False).astype(bool) if "regle" in p.columns else False
     p["gain"] = pd.to_numeric(p["gain"], errors="coerce") if "gain" in p.columns else np.nan
     p["regle"] &= p["gain"].notna()
@@ -161,8 +163,10 @@ def donnees_page(store: Store) -> dict:
     s = p[p["strategie"].isin(list(RETENUES))]
     s = s.sort_values("ts", ascending=False).head(200) if "ts" in s.columns else s.tail(200)
     for row in s.to_dict("records"):
+        ts, avant = pd.to_numeric(row.get("ts"), errors="coerce"), pd.to_numeric(row.get("minutes_avant"), errors="coerce")
+        depart = round((ts + avant * 60_000) / 60_000) * 60_000 if pd.notna(ts) and pd.notna(avant) else None
         out["signaux"].append({
-            "ts": _nombre(row.get("ts"), 0), "date": _texte(row.get("date")), "course": _texte(row.get("course_id")),
+            "ts": _nombre(row.get("ts"), 0), "depart": _nombre(depart, 0), "date": _texte(row.get("date")), "course": _texte(row.get("course_id")),
             "strategie": row["strategie"], "releve": row["releve"], "pari": _texte(row.get("pari")),
             "num": _nombre(row.get("num"), 0), "nom": _texte(row.get("nom")),
             "cote_vue": _nombre(row.get("cote_vue"), 2), "ev": _nombre(row.get("ev"), 3),

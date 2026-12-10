@@ -255,6 +255,7 @@ def esperances_matrice(pred: pd.DataFrame, m: pd.DataFrame, p_col: str = "p_mod"
         exclure = exclure[exclure["mise"] > 0]  # les gagnantes hors top 12 (mise 0, pour le règlement) ne sont pas publiées
     deja = set() if exclure is None else set(zip(exclure["course_id"], exclure["combi"]))
     m = m.assign(rapport=pd.to_numeric(m["rapport"], errors="coerce"))
+    m = m.drop_duplicates(["course_id", "combi"])  # paires publiées dans les deux ordres (données avant correction)
     par_course = {cid: mm for cid, mm in m.groupby("course_id", sort=False)}
     rows = []
     for cid, g in pred.groupby("course_id", sort=False):
