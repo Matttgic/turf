@@ -36,7 +36,7 @@ Détails des stratégies : [docs/STRATEGIES.md](docs/STRATEGIES.md). Format des 
 1. Fusionner sur `main`.
 2. Actions → **Rattrapage historique** → `debut = 2023-01-01`. Il se relance seul jusqu'à la fin (quelques heures) et publie sur la branche `donnees`.
 3. Automatique ensuite :
-   - **Collecte quotidienne** (7 h 17) : résultats de la veille, règlement du paper trading, `BILAN_PAPER.md`.
+   - **Collecte quotidienne** : lancée par la veille vers 6 h (heure de Paris), horaire 7 h 17 en secours ; résultats de la veille, règlement du paper trading (et des 5 jours précédents restés sans règlement), `BILAN_PAPER.md`.
    - **Veille des courses** (en continu, relance chaque nuit) : relevés et signaux.
    - **Page de suivi** : https://matttgic.github.io/turf/ — paper trading par stratégie et par moment de décision, argent tardif, derniers signaux. Reconstruite après chaque tranche de veille et chaque collecte. Une fois : Settings → Pages → Source « GitHub Actions ».
    - **Backtest** (lundi) : `donnees/rapports/BACKTEST.md`.

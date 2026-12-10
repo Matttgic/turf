@@ -29,14 +29,30 @@ def _date(s: str) -> date:
 
 def cmd_collecte(a) -> None:
     from .collect import collect_day
-    from .live import regler_paper
+    from .live import a_regler, regler_paper
 
     store = Store(a.data)
+    # Horaires GitHub retardés de plusieurs heures : une journée peut avoir été sautée, on la rattrape.
+    for k in range(a.rattraper, 0, -1):
+        j = a.date - timedelta(days=k)
+        if a_regler(store, j):
+            print(json.dumps(collect_day(PmuClient(), store, j), ensure_ascii=False))
+            p = regler_paper(store, j)
+            if p is not None:
+                print(f"Rattrapage {j} : {int(p['regle'].sum())}/{len(p)} signaux réglés")
     res = collect_day(PmuClient(), store, a.date)
     print(json.dumps(res, ensure_ascii=False))
     p = regler_paper(store, a.date)
     if p is not None:
         print(f"Paper trading réglé : {int(p['regle'].sum())}/{len(p)} signaux")
+
+
+def cmd_a_regler(a) -> None:
+    from .live import a_regler
+
+    r = a_regler(Store(a.data), a.date)
+    print(f"{a.date} : {'à régler' if r else 'rien à régler'}")
+    sys.exit(0 if r else 1)
 
 
 def cmd_rattrapage(a) -> None:
@@ -200,7 +216,12 @@ def main(argv: list[str] | None = None) -> None:
 
     p = sub.add_parser("collecte", help="Collecte complète d'une journée (défaut : hier) puis règle le paper trading")
     p.add_argument("--date", type=_date, default=_date("hier"))
+    p.add_argument("--rattraper", type=int, default=5, help="Jours précédents à régler s'ils ne l'ont pas été")
     p.set_defaults(func=cmd_collecte)
+
+    p = sub.add_parser("a-regler", help="Code 0 si la journée a des signaux non réglés (sinon 1)")
+    p.add_argument("--date", type=_date, default=_date("hier"))
+    p.set_defaults(func=cmd_a_regler)
 
     p = sub.add_parser("rattrapage", help="Collecte historique sur une période")
     p.add_argument("--debut", type=_date, required=True)

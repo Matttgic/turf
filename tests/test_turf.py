@@ -332,3 +332,21 @@ def test_mises_variantes():
     assert v["stricte"]["regles"] == 1 and v["stricte"]["seuil"] == 1.40 and v["stricte"]["roi"] == 2.0
     # signaux réglés avant les paliers : retour à la mise de référence
     assert np.allclose(mises.retour_a(r[["ev", "retour"]], 10.0), [0.0, 3.0])
+
+
+def test_a_regler(tmp_path):
+    from datetime import date
+
+    import pandas as pd
+
+    from turf.live import a_regler
+    from turf.store import Store
+
+    s, d = Store(tmp_path), date(2026, 12, 9)
+    assert not a_regler(s, d)  # aucun signal
+    s.write("paper", d, pd.DataFrame({"strategie": ["x"] * 3, "ev": [1.4] * 3}))
+    assert a_regler(s, d)  # jamais réglé
+    s.write("paper", d, pd.DataFrame({"strategie": ["x"] * 10, "regle": [True] * 9 + [False]}))
+    assert not a_regler(s, d)  # 90 % réglés : un pari indécidable ne relance pas la collecte
+    s.write("paper", d, pd.DataFrame({"strategie": ["x"] * 10, "regle": [True] * 5 + [False] * 5}))
+    assert a_regler(s, d)

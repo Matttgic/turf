@@ -53,6 +53,11 @@ jobs:
             case "$out" in  # nouvelles données : la page de suivi est reconstruite
               *Publié*) gh workflow run page.yml --repo "$GITHUB_REPOSITORY" --ref main >/dev/null 2>&1 || true ;;
             esac
+            # Règlement de la veille dès 6 h (heure de Paris), sans attendre l'horaire de la collecte,
+            # souvent retardé par GitHub. Une fois par exécution au plus.
+            if [ -z "${collecte:-}" ] && [ "$(TZ=Europe/Paris date +%-H)" -ge 6 ] && python -m turf a-regler --date hier; then
+              gh workflow run collecte.yml --repo "$GITHUB_REPOSITORY" --ref main >/dev/null 2>&1 && collecte=lancee || true
+            fi
             if [ "$code" = "3" ]; then
               echo "fini=oui" >> "$GITHUB_OUTPUT"
               break

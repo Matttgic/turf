@@ -328,6 +328,16 @@ def veiller(
 # --------------------------------------------------------------------------
 # Règlement du paper trading et bilan
 # --------------------------------------------------------------------------
+def a_regler(store: Store, d: date, part_min: float = 0.9) -> bool:
+    """Vrai si la journée a des signaux et que moins de 90 % sont réglés (règlement manqué ou incomplet)."""
+    p = store.read("paper", d)
+    if p is None or p.empty:
+        return False
+    if "regle" not in p.columns:
+        return True
+    return bool(p["regle"].fillna(False).astype(bool).mean() < part_min)
+
+
 def regler_paper(store: Store, d: date) -> pd.DataFrame | None:
     paper = store.read("paper", d)
     part = store.read("partants", d)
