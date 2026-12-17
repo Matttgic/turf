@@ -1,4 +1,4 @@
-# Paper trading — 2026-12-17 05:09
+# Paper trading — 2026-12-17 13:06
 
 Signaux émis ~4 min avant le départ, réglés aux rapports définitifs (mise de référence incluse).
 
